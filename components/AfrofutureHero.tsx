@@ -7,9 +7,10 @@ import Image from 'next/image';
 export default function AfrofutureHero() {
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Mobile browsers only autoplay videos that are muted as a DOM property; React sets the `muted`
-  // attribute too late for iOS Safari, so set it here and start playback explicitly. If the browser
-  // still refuses (e.g. Low Power Mode), try again on the first touch or scroll.
+  // Mobile browsers only autoplay muted videos, and iOS Safari also won't start one that isn't
+  // visible yet. React sets `muted` too late for iOS, so set it here, then keep trying to play:
+  // when the video has data, when it scrolls into view, for the first few seconds after load,
+  // and on the first tap. Low Power Mode can still block it; the photo underneath then shows.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -17,27 +18,41 @@ export default function AfrofutureHero() {
     video.defaultMuted = true;
     video.setAttribute('muted', '');
     video.setAttribute('playsinline', '');
-    const play = () => video.play().catch(() => {});
+    video.setAttribute('webkit-playsinline', '');
+
+    const play = () => {
+      if (video.paused) video.play().catch(() => {});
+    };
     play();
-    const retry = () => {
-      if (video.paused) play();
+
+    const mediaEvents = ['loadedmetadata', 'loadeddata', 'canplay'] as const;
+    mediaEvents.forEach((event) => video.addEventListener(event, play));
+    const userEvents = ['touchend', 'click', 'scroll'] as const;
+    userEvents.forEach((event) => window.addEventListener(event, play, { passive: true }));
+    document.addEventListener('visibilitychange', play);
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && play());
+    observer.observe(video);
+    let tries = 0;
+    const timer = setInterval(() => {
+      play();
+      if (!video.paused || ++tries >= 20) clearInterval(timer);
+    }, 500);
+
+    const cleanUp = () => {
+      clearInterval(timer);
+      observer.disconnect();
+      mediaEvents.forEach((event) => video.removeEventListener(event, play));
+      userEvents.forEach((event) => window.removeEventListener(event, play));
+      document.removeEventListener('visibilitychange', play);
     };
-    const events = ['touchstart', 'scroll', 'click'] as const;
-    events.forEach((event) => window.addEventListener(event, retry, { once: true, passive: true }));
-    document.addEventListener('visibilitychange', retry);
-    return () => {
-      events.forEach((event) => window.removeEventListener(event, retry));
-      document.removeEventListener('visibilitychange', retry);
-    };
+    // Once it is playing, the listeners are no longer needed.
+    video.addEventListener('playing', cleanUp, { once: true });
+    return cleanUp;
   }, []);
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 1 }}
-      className="relative h-screen w-full overflow-hidden"
-    >
+    // No fade-in on the wrapper: iOS won't autoplay a video inside an invisible (opacity 0) element.
+    <div className="relative h-screen w-full overflow-hidden">
       {/* Photo first (fast first paint), then the festival video plays over it. */}
       <Image
         src="/bg.jpg"
@@ -58,7 +73,8 @@ export default function AfrofutureHero() {
         preload="auto"
         poster="/media/site/experience-poster.jpg"
         aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-cover"
+        tabIndex={-1}
+        className="hero-video pointer-events-none absolute inset-0 h-full w-full object-cover"
       >
         {/* Full 720p everywhere: phones crop the landscape clip hardest, so they need every pixel. */}
         <source src="/media/videos/experience-720.mp4" type="video/mp4" />
@@ -116,6 +132,6 @@ export default function AfrofutureHero() {
 
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

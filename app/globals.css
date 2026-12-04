@@ -212,3 +212,10 @@ html {
 body {
   scroll-margin-top: 0;
 }
+/* Hero background video: never show the iOS "tap to play" button over it. */
+.hero-video::-webkit-media-controls,
+.hero-video::-webkit-media-controls-start-playback-button,
+.hero-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none;
+}
