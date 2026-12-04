@@ -60,7 +60,9 @@ export default function AfrofutureHero() {
         aria-hidden="true"
         className="absolute inset-0 h-full w-full object-cover"
       >
-        <source src="/media/videos/experience-480.mp4" type="video/mp4" />
+        {/* 720p for tablets and desktops, a lighter 540p for phones; the browser picks one. */}
+        <source src="/media/videos/experience-720.mp4" type="video/mp4" media="(min-width: 768px)" />
+        <source src="/media/videos/experience-540.mp4" type="video/mp4" />
       </video>
 
       {/* Dark overlay */}
