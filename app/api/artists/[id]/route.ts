@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { artistApplications } from '@/lib/schema';
 import { eq } from 'drizzle-orm';
+import { sendEmail } from '@/lib/email';
+import { applicationDecision } from '@/lib/email-templates';
 
 export async function PATCH(
   request: NextRequest,
@@ -25,6 +27,8 @@ export async function PATCH(
       );
     }
 
+    const [previous] = await db.select({ status: artistApplications.status }).from(artistApplications).where(eq(artistApplications.id, parseInt(id))).limit(1);
+
     const result = await db
       .update(artistApplications)
       .set({
@@ -40,6 +44,11 @@ export async function PATCH(
         { error: 'Artist application not found' },
         { status: 404 }
       );
+    }
+
+    const updated = result[0];
+    if (previous && previous.status !== status && (status === 'approved' || status === 'rejected')) {
+      sendEmail({ to: updated.email, ...applicationDecision('artist', updated.stageName, status === 'approved', reviewerNotes) });
     }
 
     return NextResponse.json({

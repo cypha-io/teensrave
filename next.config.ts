@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+// Gives `next dev` the Worker bindings (R2 media, email, rate limits) from the staging environment in wrangler.jsonc.
+initOpenNextCloudflareForDev({ environment: "staging" });
 
 const nextConfig: NextConfig = {
   // Enable experimental features for better performance

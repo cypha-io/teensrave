@@ -19,7 +19,7 @@ export default function AfrofutureHero() {
         playsInline
         className="absolute inset-0 w-full h-full object-cover"
       >
-        <source src="https://res.cloudinary.com/dsj8rtjjn/video/upload/q_auto/background-video_hxuv6m.mp4" type="video/mp4" />
+        <source src="/media/videos/home-hero.mp4" type="video/mp4" />
         Your browser does not support the video tag.
       </video> */}
 

@@ -5,7 +5,7 @@ import { KeyRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Account = { email: string; isActive: boolean; mustChangePassword: boolean; lastLoginAt: string | null };
-type Issued = { email: string; temporaryPassword: string };
+type Issued = { email: string; temporaryPassword: string; emailed: boolean };
 
 export default function LoginAccess({ type, id, name }: { type: 'member' | 'media' | 'performer' | 'vendor' | 'sponsor'; id: number; name: string }) {
   const [open, setOpen] = useState(false);
@@ -51,7 +51,7 @@ export default function LoginAccess({ type, id, name }: { type: 'member' | 'medi
     const data = await request('POST', {});
     if (data) {
       setAccount(data.account);
-      setIssued({ email: data.email, temporaryPassword: data.temporaryPassword });
+      setIssued({ email: data.email, temporaryPassword: data.temporaryPassword, emailed: Boolean(data.emailed) });
     }
   };
 
@@ -76,7 +76,10 @@ export default function LoginAccess({ type, id, name }: { type: 'member' | 'medi
 
           {issued ? (
             <div className="space-y-3">
-              <p className="text-sm text-neutral-300">Share these details privately. The password won&apos;t be shown again, and they&apos;ll be asked to change it when they first sign in.</p>
+              <p className="text-sm text-neutral-300">
+                {issued.emailed ? <>We emailed these details to {issued.email}. </> : <>We couldn&apos;t email them, so share these details privately. </>}
+                The password won&apos;t be shown again, and they&apos;ll be asked to change it when they first sign in.
+              </p>
               <div className="rounded-2xl bg-white/5 p-4 text-sm">
                 <p className="text-xs text-neutral-400">Email</p>
                 <p className="mb-3 font-semibold text-white">{issued.email}</p>

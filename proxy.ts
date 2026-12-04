@@ -30,6 +30,8 @@ function json(message: string, status: number) {
 function apiAllowed(pathname: string, method: string, session: Session) {
   if (session.kind === "admin") return !pathname.startsWith("/api/portal");
   if (pathname.startsWith("/api/portal/")) return true;
+  // Uploads and private files check the session themselves.
+  if (pathname === "/api/uploads" || pathname.startsWith("/api/admin/files/")) return true;
   if (pathname === "/api/pos/tellers") return session.permissions.includes(`tellers.${method === "GET" ? "view" : "manage"}`);
   if (pathname.startsWith("/api/pos/")) return session.permissions.includes("pos.manage");
   // These routes apply each person's permissions themselves.
@@ -55,7 +57,7 @@ function toLogin(request: NextRequest, target: string) {
   return NextResponse.redirect(url);
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith("/api")) {
@@ -108,6 +110,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
-  runtime: "nodejs", // Use Node.js runtime instead of Edge Runtime
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|media/).*)"],
 };

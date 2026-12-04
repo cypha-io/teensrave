@@ -16,7 +16,7 @@ const photos = ['/1.jpg', '/2.jpg', '/3.jpg'];
 export default function ExperiencePage() {
   return (
     <>
-      <PageHero title="The" outline="Experience" longTitle video="/EXP.mp4" cta={{ label: 'See The Moments', href: '#moments' }} />
+      <PageHero title="The" outline="Experience" longTitle video="/media/videos/experience.mp4" cta={{ label: 'See The Moments', href: '#moments' }} />
 
       <section id="moments" className="w-full scroll-mt-16 bg-black py-16 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

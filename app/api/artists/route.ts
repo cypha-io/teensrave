@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { artistApplications } from '@/lib/schema';
+import { sendEmail, notifyTeam } from '@/lib/email';
+import { limitPublicForm } from '@/lib/rate-limit';
+import { artistApplicationReceived, teamNotice } from '@/lib/email-templates';
 
 export async function POST(request: NextRequest) {
+  const limited = await limitPublicForm(request, 'artists');
+  if (limited) return limited;
   try {
     if (!db) {
       return NextResponse.json(
@@ -70,6 +75,12 @@ export async function POST(request: NextRequest) {
         agreementsAccepted,
       })
       .returning();
+
+    sendEmail({ to: email, ...artistApplicationReceived(stageName) });
+    notifyTeam({
+      ...teamNotice('New artist application', [['Stage name', stageName], ['Email', email], ['Phone', phone], ['City', city], ['Category', performanceCategory], ['Performance link', performanceLink]], '/admin/dashboard/artists'),
+      replyTo: email,
+    });
 
     return NextResponse.json(
       {

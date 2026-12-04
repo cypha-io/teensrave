@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { contactSubmissions } from '@/lib/schema';
+import { sendEmail, notifyTeam } from '@/lib/email';
+import { limitPublicForm } from '@/lib/rate-limit';
+import { contactReceived, teamNotice } from '@/lib/email-templates';
 
 export async function POST(request: NextRequest) {
+  const limited = await limitPublicForm(request, 'contact');
+  if (limited) return limited;
   try {
     if (!db) {
       return NextResponse.json(
@@ -41,6 +46,12 @@ export async function POST(request: NextRequest) {
         message,
       })
       .returning();
+
+    sendEmail({ to: email, ...contactReceived(firstName, subject) });
+    notifyTeam({
+      ...teamNotice('New contact message', [['From', `${firstName} ${lastName}`], ['Email', email], ['Subject', subject], ['Message', message]], '/admin/dashboard/support'),
+      replyTo: email,
+    });
 
     return NextResponse.json(
       {

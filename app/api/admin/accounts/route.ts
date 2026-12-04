@@ -8,6 +8,8 @@ import { databaseError } from '@/lib/admin-api';
 import { isAccountType, personSources, type AccountType } from '@/lib/people';
 import { activityLog, adminUsers, userAccounts } from '@/lib/schema';
 import { sessionFromRequest, type Session } from '@/lib/session';
+import { sendEmailNow } from '@/lib/email';
+import { staffLogin } from '@/lib/email-templates';
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const temporaryPassword = () => Array.from({ length: 14 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
@@ -89,7 +91,9 @@ export async function POST(request: NextRequest) {
     }
     await log(session, existing ? 'password reset' : 'login created', target.type, target.id, email);
 
-    return NextResponse.json({ email, temporaryPassword: plain, account: summary(await findAccount(target.type, target.id)) });
+    const emailed = await sendEmailNow({ to: email, ...staffLogin(email, plain, Boolean(existing)) });
+
+    return NextResponse.json({ email, temporaryPassword: plain, emailed, account: summary(await findAccount(target.type, target.id)) });
   } catch (error) {
     return databaseError(error);
   }

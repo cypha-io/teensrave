@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { newsletterSubscribers } from '@/lib/schema';
 import { eq } from 'drizzle-orm';
+import { sendEmail } from '@/lib/email';
+import { limitPublicForm } from '@/lib/rate-limit';
+import { newsletterWelcome } from '@/lib/email-templates';
 
 export async function POST(request: NextRequest) {
+  const limited = await limitPublicForm(request, 'newsletter');
+  if (limited) return limited;
   try {
     if (!db) {
       return NextResponse.json(
@@ -43,6 +48,8 @@ export async function POST(request: NextRequest) {
         name: name || null,
       })
       .returning();
+
+    sendEmail({ to: email, ...newsletterWelcome(name) });
 
     return NextResponse.json(
       {

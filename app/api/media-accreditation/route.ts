@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { mediaAccreditation } from '@/lib/schema';
+import { sendEmail, notifyTeam } from '@/lib/email';
+import { limitPublicForm } from '@/lib/rate-limit';
+import { mediaApplicationReceived, teamNotice } from '@/lib/email-templates';
+import { DOCUMENT_TYPES, MAX_DOCUMENT_BYTES, storeFile } from '@/lib/media';
 
 export async function POST(request: NextRequest) {
+  const limited = await limitPublicForm(request, 'media');
+  if (limited) return limited;
   try {
     if (!db) {
       return NextResponse.json(
@@ -29,17 +35,8 @@ export async function POST(request: NextRequest) {
     const agreementsAccepted = JSON.parse(formData.get('agreementsAccepted') as string || '[]');
     const signature = formData.get('signature') as string;
 
-    // Handle file upload
-    const proofOfWorkFile = formData.get('proofOfWork') as File;
-    const proofOfWorkUrl = null; // Will be set when file upload is implemented
-    let proofOfWorkFileName = null;
-
-    if (proofOfWorkFile) {
-      // In a real implementation, you'd upload this to a cloud storage service
-      // For now, we'll just store the filename
-      proofOfWorkFileName = proofOfWorkFile.name;
-      // proofOfWorkUrl would be the URL from your cloud storage
-    }
+    const proofOfWorkFile = formData.get('proofOfWork');
+    const proofOfWork = proofOfWorkFile instanceof File && proofOfWorkFile.size > 0 ? proofOfWorkFile : null;
 
     // Validate required fields
     if (!fullName || !email || !phone || !mediaOutlet || !mediaType || !portfolioWebsite ||
@@ -59,6 +56,19 @@ export async function POST(request: NextRequest) {
         { error: 'Please enter a valid email address' },
         { status: 400 }
       );
+    }
+
+    // Store the supporting document privately in R2 (only staff can download it).
+    let proofOfWorkUrl: string | null = null;
+    let proofOfWorkFileName: string | null = null;
+    if (proofOfWork) {
+      try {
+        const key = await storeFile(proofOfWork, 'private/media-accreditation', DOCUMENT_TYPES, MAX_DOCUMENT_BYTES);
+        proofOfWorkUrl = `/api/admin/files/${key}`;
+        proofOfWorkFileName = proofOfWork.name.slice(0, 255);
+      } catch (error) {
+        return NextResponse.json({ error: error instanceof Error ? error.message : 'The file could not be uploaded.' }, { status: 400 });
+      }
     }
 
     // Insert media accreditation application
@@ -83,6 +93,12 @@ export async function POST(request: NextRequest) {
         signature,
       })
       .returning();
+
+    sendEmail({ to: email, ...mediaApplicationReceived(fullName, mediaOutlet) });
+    notifyTeam({
+      ...teamNotice('New media accreditation request', [['Name', fullName], ['Email', email], ['Phone', phone], ['Outlet', mediaOutlet], ['Media type', mediaType], ['Category', accreditationCategory], ['Portfolio', portfolioWebsite]], '/admin/dashboard/media'),
+      replyTo: email,
+    });
 
     return NextResponse.json(
       {

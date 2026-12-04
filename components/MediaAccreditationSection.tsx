@@ -101,6 +101,11 @@ const MediaAccreditationSection: React.FC = () => {
   // Handle file upload
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
+    if (file && file.size > 25 * 1024 * 1024) {
+      e.target.value = '';
+      setSubmitError('That file is larger than 25 MB. Please upload a smaller file or share a link in your portfolio instead.');
+      return;
+    }
     setFormData(prev => ({
       ...prev,
       proofOfWork: file
@@ -513,11 +518,12 @@ const MediaAccreditationSection: React.FC = () => {
                     type="file"
                     id="proofOfWork"
                     name="proofOfWork"
-                    accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.mp4,.mov,.avi"
+                    onChange={handleFileChange}
+                    accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.webp,.mp4,.mov"
                     className="w-full px-4 py-3 bg-white/5 border border-white/15 rounded-xl text-white focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-500/10 file:text-green-300 hover:file:bg-green-500/20"
                   />
                   <p className="mt-1 text-sm text-neutral-400">
-                    Upload a valid assignment letter and if you&apos;re a creator without official credentials, you can upload a recent piece of your work; an article, video, photo, or post that showcase your coverage style. Max 1 GB.
+                    Upload a valid assignment letter and if you&apos;re a creator without official credentials, you can upload a recent piece of your work; an article, video, photo, or post that showcase your coverage style. PDF, Word, text, image or short video, up to 25 MB.
                   </p>
                 </div>
               </div>

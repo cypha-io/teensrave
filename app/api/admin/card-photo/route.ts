@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { databaseError } from '@/lib/admin-api';
+import { isMediaUrl } from '@/lib/media';
 import { artistApplications, mediaAccreditation } from '@/lib/schema';
 
 const MAX_PHOTO_LENGTH = 200_000;
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
   if (!db) return NextResponse.json({ error: 'Database not configured' }, { status: 500 });
 
   const { type, id, photo } = await request.json().catch(() => ({}));
-  const validPhoto = photo === null || (typeof photo === 'string' && photo.length <= MAX_PHOTO_LENGTH && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo));
+  const validPhoto = photo === null || (typeof photo === 'string' && (isMediaUrl(photo) || (photo.length <= MAX_PHOTO_LENGTH && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo))));
   if ((type !== 'media' && type !== 'performer') || !Number.isInteger(id) || !validPhoto) {
     return NextResponse.json({ error: 'Invalid photo update' }, { status: 400 });
   }

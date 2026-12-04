@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from 'next/server';
+import { isMediaUrl } from '@/lib/media';
 import { and, eq, ne } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { resources, type Field, type ResourceConfig, type ResourceKey } from '@/lib/admin-resources';
@@ -53,7 +54,7 @@ function clean(field: Field, raw: unknown): { value?: unknown; error?: string } 
     case 'source':
       return /^\d{1,9}$/.test(text) ? { value: Number(text) } : bad('is not valid');
     case 'photo':
-      return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(text) && text.length <= MAX_PHOTO_LENGTH ? { value: text } : bad('is not a valid image');
+      return isMediaUrl(text) || (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(text) && text.length <= MAX_PHOTO_LENGTH) ? { value: text } : bad('is not a valid image');
     case 'textarea':
       return text.length <= 5000 ? { value: text } : bad('is too long');
     default:

@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // TeensRave on Cloudflare Workers (Next.js via @opennextjs/cloudflare).
+  // Deploy with `npm run deploy` (production) or `npm run deploy -- --env staging`; see scripts/deploy.mjs.
+  "name": "teensrave",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "keep_names": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Self-reference used by OpenNext to revalidate pages in the background.
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "teensrave" }],
+  // Cache for the site's revalidating pages (home, events, gallery, experience).
+  "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "c03884d18a9c4f6c8540d2a248f94201" }],
+  // Images, videos and uploads (served at /media/…; private/ files only via /api/admin/files/…).
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "teensrave-media" }],
+  // Cloudflare Email Service; mail.teensrave.com is onboarded for sending (SPF/DKIM/DMARC records in DNS).
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@mail.teensrave.com"] }],
+  // Public forms send email to whatever address is typed in, so each IP gets 5 submissions a minute per form.
+  "ratelimits": [{ "name": "FORM_LIMITER", "namespace_id": "5101", "simple": { "limit": 5, "period": 60 } }],
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "teensrave.com", "custom_domain": true },
+    { "pattern": "www.teensrave.com", "custom_domain": true }
+  ],
+  // Non-secret settings. Secrets (DATABASE_URL = Neon *production* branch, JWT_SECRET, CLOUDINARY_*) are set
+  // with `wrangler secret put`. TEAM_EMAIL (where new-submission notifications go) can be added here.
+  "vars": {
+    "APP_URL": "https://teensrave.com",
+    "EMAIL_FROM": "TeensRave <no-reply@mail.teensrave.com>"
+  },
+  "observability": { "enabled": true },
+
+  "env": {
+    // Staging: same code against the Neon *dev* branch, on workers.dev. `npm run dev` also uses these bindings.
+    "staging": {
+      "name": "teensrave-staging",
+      "workers_dev": true,
+      "routes": [],
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "teensrave-staging" }],
+      "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "d32185c7798548cf98a4f65d7fd54015" }],
+      // remote: `npm run dev` reads and writes the real dev bucket.
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "teensrave-media-dev", "remote": true }],
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@mail.teensrave.com"] }],
+      "ratelimits": [{ "name": "FORM_LIMITER", "namespace_id": "5102", "simple": { "limit": 5, "period": 60 } }],
+      "vars": {
+        "APP_URL": "https://teensrave-staging.swapgpa.workers.dev",
+        "EMAIL_FROM": "TeensRave (staging) <no-reply@mail.teensrave.com>"
+      },
+      "observability": { "enabled": true }
+    }
+  }
+}

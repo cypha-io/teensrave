@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Printer } from 'lucide-react';
 import { CardBack, CardFront } from '@/components/IdCardFaces';
-import { resizePhoto } from '@/components/admin/ResourceManager';
+import { uploadPhoto } from '@/components/admin/ResourceManager';
 import { eventCardLabel, toCardPerson, type CardPerson, type CardType } from '@/lib/id-card';
 
 type Row = Record<string, any>;
@@ -40,7 +40,7 @@ function PhotoControl({ person, onSaved }: { person: Person; onSaved: (photo: st
             setBusy(true);
             setError('');
             try {
-              await save(await resizePhoto(file));
+              await save(await uploadPhoto(file));
             } catch (err) {
               setError(err instanceof Error ? err.message : 'The photo could not be saved.');
             }

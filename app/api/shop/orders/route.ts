@@ -1,6 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { shopOrders } from '@/lib/schema';
+import { inArray } from 'drizzle-orm';
+import { shopItems, shopOrders } from '@/lib/schema';
+import { sendEmail } from '@/lib/email';
+import { orderConfirmation } from '@/lib/email-templates';
+
+type OrderLine = { itemId?: number; name?: string; quantity?: number; price?: number | string };
+
+async function orderLines(items: unknown) {
+  const list = (Array.isArray(items) ? items : []) as OrderLine[];
+  const ids = list.map((line) => Number(line.itemId)).filter((id) => Number.isInteger(id) && id > 0);
+  const names = new Map<number, string>();
+  if (ids.length > 0) {
+    const rows: { id: number; name: string }[] = await db.select({ id: shopItems.id, name: shopItems.name }).from(shopItems).where(inArray(shopItems.id, ids));
+    for (const row of rows) names.set(row.id, row.name);
+  }
+  return list.map((line) => ({
+    name: line.name || names.get(Number(line.itemId)) || `Item ${line.itemId ?? ''}`.trim(),
+    quantity: Number(line.quantity) || 1,
+    price: Number(line.price) || 0,
+  }));
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -44,6 +64,12 @@ export async function POST(request: NextRequest) {
         orderNotes: orderNotes || null,
       })
       .returning();
+
+    try {
+      sendEmail({ to: customerEmail, ...orderConfirmation(result[0], await orderLines(items)) });
+    } catch (error) {
+      console.error('Could not prepare the order email:', error);
+    }
 
     return NextResponse.json(
       {

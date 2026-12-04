@@ -76,14 +76,14 @@ function sourceLabel(row: Row, label: string) {
   return label.split('+').map((key) => row[key]).filter(Boolean).join(' · ');
 }
 
-export function resizePhoto(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
+/** Centre-crops a photo to the ID card's 4:5 portrait, uploads it to file storage and returns its URL. */
+export async function uploadPhoto(file: File): Promise<string> {
+  const blob = await new Promise<Blob>((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new window.Image();
     image.onload = () => {
-      // Centre-crop to the ID card's 4:5 portrait and keep it small enough to store with the record.
-      const width = 240;
-      const height = 300;
+      const width = 480;
+      const height = 600;
       const ratio = Math.max(width / image.width, height / image.height);
       const cropW = width / ratio;
       const cropH = height / ratio;
@@ -92,7 +92,7 @@ export function resizePhoto(file: File): Promise<string> {
       canvas.height = height;
       canvas.getContext('2d')?.drawImage(image, (image.width - cropW) / 2, (image.height - cropH) / 2, cropW, cropH, 0, 0, width, height);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', 0.8));
+      canvas.toBlob((result) => (result ? resolve(result) : reject(new Error('That image could not be processed.'))), 'image/jpeg', 0.85);
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
@@ -100,6 +100,12 @@ export function resizePhoto(file: File): Promise<string> {
     };
     image.src = url;
   });
+  const form = new FormData();
+  form.set('file', new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
+  const response = await fetch('/api/uploads', { method: 'POST', body: form });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.url !== 'string') throw new Error(data.error || 'The photo could not be uploaded.');
+  return data.url;
 }
 
 function PermissionsField({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
@@ -317,7 +323,7 @@ export default function ResourceManager({ resource, title, singular, fixed, rowA
                   const file = e.target.files?.[0];
                   if (!file) return;
                   try {
-                    setField(field.name, await resizePhoto(file));
+                    setField(field.name, await uploadPhoto(file));
                   } catch (error) {
                     setFormError(error instanceof Error ? error.message : 'Could not read that image');
                   }
