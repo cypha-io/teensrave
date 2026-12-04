@@ -1,9 +1,36 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 
 export default function AfrofutureHero() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Mobile browsers only autoplay videos that are muted as a DOM property; React sets the `muted`
+  // attribute too late for iOS Safari, so set it here and start playback explicitly. If the browser
+  // still refuses (e.g. Low Power Mode), try again on the first touch or scroll.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    const play = () => video.play().catch(() => {});
+    play();
+    const retry = () => {
+      if (video.paused) play();
+    };
+    const events = ['touchstart', 'scroll', 'click'] as const;
+    events.forEach((event) => window.addEventListener(event, retry, { once: true, passive: true }));
+    document.addEventListener('visibilitychange', retry);
+    return () => {
+      events.forEach((event) => window.removeEventListener(event, retry));
+      document.removeEventListener('visibilitychange', retry);
+    };
+  }, []);
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -21,10 +48,13 @@ export default function AfrofutureHero() {
         className="absolute inset-0 h-full w-full object-cover object-top"
       />
       <video
+        ref={videoRef}
         autoPlay
         loop
         muted
         playsInline
+        disablePictureInPicture
+        disableRemotePlayback
         preload="auto"
         poster="/media/site/experience-poster.jpg"
         aria-hidden="true"
@@ -36,18 +66,6 @@ export default function AfrofutureHero() {
       {/* Dark overlay */}
       <div className="absolute inset-0 bg-black/50" />
  
-      {/* Logo */}
-      <div className="absolute top-4 left-4 z-20 hidden lg:block">
-        <Image
-          src="/logo.png"
-          alt="TeensRave Logo"
-          width={80}
-          height={80}
-          className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 object-contain"
-        />
-      </div>
-
-
       {/* Main Content */}
       <div className="relative z-10 h-full flex items-center justify-center px-3 sm:px-4 md:px-6 lg:px-8">
         <div className="text-center max-w-6xl mx-auto w-full">

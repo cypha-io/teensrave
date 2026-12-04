@@ -33,9 +33,8 @@ const Navbar = ({ belowBanner }: { belowBanner: boolean }) => {
         <div className="pointer-events-auto flex w-full items-center rounded-full border border-white/15 bg-[#030303]/70 px-4 py-2 shadow-lg shadow-black/10 backdrop-blur-xl md:w-max md:p-1.5">
           {/* Mobile header */}
           <div className="flex w-full items-center justify-between md:hidden">
-            <Link href="/" className="flex items-center gap-2 pl-1 text-lg font-bold tracking-tight text-white">
+            <Link href="/" aria-label="TeensRave home" className="flex items-center pl-1">
               <Image src="/logo.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
-              TEENSRAVE
             </Link>
             <button
               onClick={() => setIsOpen(true)}
