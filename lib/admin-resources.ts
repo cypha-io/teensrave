@@ -85,7 +85,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     fields: [
       { name: 'name', label: 'Pass name', type: 'text', required: true, max: 100, table: true, help: 'Types sharing a name appear on one card on the website' },
       { name: 'admits', label: 'Admits', type: 'text', max: 100, table: true, help: 'e.g. Admits 3 Squad' },
-      { name: 'tier', label: 'Tier', type: 'select', required: true, options: ['General Admission', 'VIP'], defaultValue: 'General Admission', table: true, filter: true },
+      { name: 'tier', label: 'Tier', type: 'select', required: true, options: ['Regular', 'VIP', 'VVIP'], defaultValue: 'Regular', table: true, filter: true },
       { name: 'price', label: 'Price (₵)', type: 'money', required: true, table: true },
       { name: 'capacity', label: 'Capacity', type: 'number', table: true, help: 'Leave blank for no limit' },
       { name: 'sortOrder', label: 'Display order', type: 'number', required: true, defaultValue: 0 },

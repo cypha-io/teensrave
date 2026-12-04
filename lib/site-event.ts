@@ -9,7 +9,7 @@ const fallback = {
   isoDate: '2026-12-29' as string | null,
   venue: 'Untamed Empire',
   time: '11:00 AM - 10:00 PM',
-  ticketUrl: 'https://chaleapp.com/eventcheck/teens-rave/137',
+  ticketUrl: 'https://app.chaleapp.org/checkout/259',
 };
 
 function formatDate(value: string) {

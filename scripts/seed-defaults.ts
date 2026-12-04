@@ -26,7 +26,7 @@ async function seed() {
       eventDate: "2026-12-29",
       venue: "Untamed Empire",
       timeLabel: "11:00 AM - 10:00 PM",
-      ticketUrl: "https://chaleapp.com/eventcheck/teens-rave/137",
+      ticketUrl: "https://app.chaleapp.org/checkout/259",
       isCurrent: true,
       status: "announced",
     });
@@ -34,16 +34,13 @@ async function seed() {
   }
 
   if ((await db.select().from(ticketTypes).limit(1)).length === 0) {
-    const passes = [
-      ["Single Pass", "Admits 1", "100", "150"],
-      ["Squad Pass", "Admits 3 Squad", "279", "420"],
-      ["Geng Pass", "Admits 5 Geng", "470", "700"],
+    const tiers = [
+      ["Regular", "100"],
+      ["VIP", "150"],
+      ["VVIP", "200"],
     ];
     await db.insert(ticketTypes).values(
-      passes.flatMap(([name, admits, general, vip], index) => [
-        { name, admits, tier: "General Admission", price: general, sortOrder: index * 2 },
-        { name, admits, tier: "VIP", price: vip, sortOrder: index * 2 + 1 },
-      ])
+      tiers.map(([tier, price], index) => ({ name: "Single Pass", admits: "Admits 1", tier, price, sortOrder: index }))
     );
     console.log("Added ticket types");
   }

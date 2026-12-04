@@ -326,7 +326,7 @@ function Till({ config, setConfig, onLock, onReset }: { config: PosConfig; setCo
               const left = option.remaining == null ? null : Math.max(0, option.remaining - soldOnDevice(option.id));
               const available = maxQuantity(option) >= 1;
               return (
-                <button key={option.id} data-ticket={`${option.name} ${option.tier}`} disabled={!available} onClick={() => setTicket(option)} className={`rounded-2xl p-5 text-left disabled:opacity-35 ${option.tier === 'VIP' ? 'bg-gradient-to-br from-green-600 via-emerald-500 to-teal-500' : 'border border-white/10 bg-white/5'}`}>
+                <button key={option.id} data-ticket={`${option.name} ${option.tier}`} disabled={!available} onClick={() => setTicket(option)} className={`rounded-2xl p-5 text-left disabled:opacity-35 ${option.tier === 'VVIP' ? 'bg-gradient-to-br from-green-600 via-emerald-500 to-teal-500' : 'border border-white/10 bg-white/5'}`}>
                   <span className="block text-sm font-semibold text-white/80">{option.name} · {option.tier}</span>
                   <span className="mt-1 block text-4xl" style={impact}>{money(Number(option.price))}</span>
                   <span className="mt-1 block text-xs text-white/70">{[option.admits, left == null ? null : `about ${left} left`].filter(Boolean).join(' · ') || ' '}</span>

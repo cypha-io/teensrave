@@ -43,7 +43,7 @@ export default function TicketOptions({ passes, ticketUrl }: { passes: TicketPas
 
         {passes.length === 0 && <p className="text-lg text-neutral-400">Tickets aren&apos;t on sale right now. Check back soon.</p>}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-4 ${passes.length > 1 ? 'lg:grid-cols-3' : ''}`}>
           {passes.map((pass) => (
             <article key={pass.name} className="rounded-[2rem] border border-white/10 bg-white/5 p-5 md:p-6">
               <div className="mb-5 px-1">
@@ -52,9 +52,9 @@ export default function TicketOptions({ passes, ticketUrl }: { passes: TicketPas
                 </h3>
                 <p className="mt-2 text-sm font-semibold tracking-wide text-green-400 uppercase">{pass.admits}</p>
               </div>
-              <div className="space-y-3">
+              <div className={passes.length > 1 ? 'space-y-3' : 'grid grid-cols-1 gap-3 md:grid-cols-3'}>
                 {pass.tiers.map(({ tier, price }) => (
-                  <TicketRow key={tier} pass={pass.name} tier={tier} price={price} featured={tier === 'VIP'} url={ticketUrl} />
+                  <TicketRow key={tier} pass={pass.name} tier={tier} price={price} featured={tier === 'VVIP'} url={ticketUrl} />
                 ))}
               </div>
             </article>
