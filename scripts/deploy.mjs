@@ -20,7 +20,7 @@ const targetEnv = envIdx > -1 ? process.argv[envIdx + 1] : '';
 if (targetEnv && !/^[a-z][a-z0-9-]*$/.test(targetEnv)) throw new Error(`Invalid --env ${targetEnv}`);
 
 const ENV_FILES = ['.env', '.env.local', '.env.production', '.env.production.local', '.env.development', '.env.development.local'];
-const SECRET_VARS = ['DATABASE_URL', 'JWT_SECRET', 'CLOUDINARY_API_SECRET', 'CLOUDINARY_API_KEY', 'ADMIN_PASSWORD', 'CLOUDFLARE_EMAIL_TOKEN'];
+const SECRET_VARS = ['DATABASE_URL', 'JWT_SECRET', 'CHALE_API_KEY', 'CLOUDINARY_API_SECRET', 'CLOUDINARY_API_KEY', 'ADMIN_PASSWORD', 'CLOUDFLARE_EMAIL_TOKEN'];
 const stash = mkdtempSync(path.join(tmpdir(), 'teensrave-deploy-env-'));
 const moved = [];
 
@@ -46,6 +46,7 @@ function scan(dir) {
   const patterns = [
     /postgres(ql)?:\/\/[A-Za-z0-9_.-]+:[^"'\s@$`{}]+@[A-Za-z0-9.-]+/i,
     /npg_[A-Za-z0-9]{8,}/,
+    /evt_[A-Za-z0-9]{20,}/, // Chale API key
     /JWT_SECRET["']?\s*[:=]\s*["'][^"']{8,}/,
     /CLOUDINARY_API_SECRET["']?\s*[:=]\s*["'][^"']{8,}/,
   ];

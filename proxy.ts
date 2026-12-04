@@ -21,6 +21,7 @@ const API_SECTIONS: [string, string][] = [
   ["/api/newsletter", "newsletter"],
   ["/api/news", "news"],
   ["/api/shop", "shop"],
+  ["/api/admin/chale", "tickets"],
 ];
 
 function json(message: string, status: number) {

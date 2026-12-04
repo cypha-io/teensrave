@@ -20,7 +20,8 @@ type Data = {
   products: unknown[];
   orders: unknown[];
   members: { status: string; category: string }[];
-  sales: { status: string; quantity: number; amount: string | null }[];
+  // Online ticket sales from Chale; null if Chale could not be reached.
+  tickets: { ticketsSold: number; revenue: number } | null;
   tasks: { status: string }[];
 };
 
@@ -89,7 +90,7 @@ export default function OverviewPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState(false);
 
-  const liveVersion = useLiveVersion(['artists', 'media', 'contact', 'newsletter', 'news', 'shop', 'members', 'ticket-sales', 'tasks']);
+  const liveVersion = useLiveVersion(['artists', 'media', 'contact', 'newsletter', 'news', 'shop', 'members', 'tasks']);
 
   useEffect(() => {
     Promise.all([
@@ -101,7 +102,10 @@ export default function OverviewPage() {
       load<{ items?: unknown[] }>("/api/shop/items"),
       load<{ orders?: unknown[] }>("/api/shop/orders"),
       load<{ rows: Data["members"] }>("/api/admin/resources/members"),
-      load<{ rows: Data["sales"] }>("/api/admin/resources/ticket-sales"),
+      fetch("/api/admin/chale/orders", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body) => (body?.summary ? { ticketsSold: body.summary.ticketsSold as number, revenue: body.summary.revenue as number } : null))
+        .catch(() => null),
       load<{ rows: Data["tasks"] }>("/api/admin/resources/tasks"),
     ])
       .then(([artists, media, contacts, subscribers, news, items, orders, members, sales, tasks]) =>
@@ -114,7 +118,7 @@ export default function OverviewPage() {
           products: items.items ?? [],
           orders: orders.orders ?? [],
           members: members.rows,
-          sales: sales.rows,
+          tickets: sales,
           tasks: tasks.rows,
         })
       )
@@ -153,9 +157,8 @@ export default function OverviewPage() {
   const activeSubscribers = data.subscribers.filter((s) => s.isActive).length;
   const published = data.articles.filter((a) => a.isPublished).length;
 
-  const paidSales = data.sales.filter((s) => s.status === "paid");
-  const ticketsSold = paidSales.reduce((sum, s) => sum + s.quantity, 0);
-  const revenue = paidSales.reduce((sum, s) => sum + Number(s.amount ?? 0), 0);
+  const ticketsSold = data.tickets?.ticketsSold ?? 0;
+  const revenue = data.tickets?.revenue ?? 0;
   const activeTeam = data.members.filter((m) => m.status === "active");
   const openTasks = data.tasks.filter((t) => t.status !== "done").length;
 
@@ -183,7 +186,7 @@ export default function OverviewPage() {
         <StatTile label="Media" value={data.media.length} detail={`${pendingMedia} pending`} href="/admin/dashboard/media" icon={Camera} />
         <StatTile label="Messages" value={data.contacts.length} detail={`${unread} unread`} href="/admin/dashboard/support" icon={MessageSquare} />
         <StatTile label="Newsletter" value={data.subscribers.length} detail={`${activeSubscribers} active`} href="/admin/dashboard/newsletter" icon={Mail} />
-        <StatTile label="Tickets sold" value={ticketsSold} detail={`₵${revenue.toLocaleString("en-GB", { maximumFractionDigits: 2 })} revenue`} href="/admin/dashboard/tickets" icon={Ticket} />
+        <StatTile label="Tickets sold" value={ticketsSold} detail={data.tickets ? `₵${revenue.toLocaleString("en-GB", { maximumFractionDigits: 2 })} revenue on Chale` : "Chale unavailable"} href="/admin/dashboard/tickets" icon={Ticket} />
         <StatTile label="Team" value={activeTeam.length} detail={`${activeTeam.filter((m) => m.category === "volunteer").length} volunteers`} href="/admin/dashboard/users" icon={Users} />
         <StatTile label="Open tasks" value={openTasks} detail={`${data.tasks.length} total`} href="/admin/dashboard/tasks" icon={ListChecks} />
         <StatTile label="Shop orders" value={data.orders.length} detail={`${data.products.length} products`} href="/admin/dashboard/shop" icon={Wallet} />

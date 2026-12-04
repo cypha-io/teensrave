@@ -35,7 +35,9 @@
   // with `wrangler secret put`. TEAM_EMAIL (where new-submission notifications go) can be added here.
   "vars": {
     "APP_URL": "https://teensrave.com",
-    "EMAIL_FROM": "TeensRave <no-reply@mail.teensrave.com>"
+    "EMAIL_FROM": "TeensRave <no-reply@mail.teensrave.com>",
+    // Chale event whose online orders the admin Tickets page shows (CHALE_API_KEY is a secret).
+    "CHALE_EVENT_ID": "259"
   },
   "observability": { "enabled": true },
 
@@ -56,7 +58,8 @@
       "ratelimits": [{ "name": "FORM_LIMITER", "namespace_id": "5102", "simple": { "limit": 5, "period": 60 } }],
       "vars": {
         "APP_URL": "https://teensrave-staging.swapgpa.workers.dev",
-        "EMAIL_FROM": "TeensRave (staging) <no-reply@mail.teensrave.com>"
+        "EMAIL_FROM": "TeensRave (staging) <no-reply@mail.teensrave.com>",
+        "CHALE_EVENT_ID": "259"
       },
       "observability": { "enabled": true }
     }
