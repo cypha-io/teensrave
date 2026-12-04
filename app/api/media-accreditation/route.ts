@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { db } from '@/lib/db';
 import { mediaAccreditation } from '@/lib/schema';
 import { sendEmail, notifyTeam } from '@/lib/email';
@@ -94,6 +95,7 @@ export async function POST(request: NextRequest) {
       })
       .returning();
 
+    publishLive('media');
     sendEmail({ to: email, ...mediaApplicationReceived(fullName, mediaOutlet) });
     notifyTeam({
       ...teamNotice('New media accreditation request', [['Name', fullName], ['Email', email], ['Phone', phone], ['Outlet', mediaOutlet], ['Media type', mediaType], ['Category', accreditationCategory], ['Portfolio', portfolioWebsite]], '/admin/dashboard/media'),

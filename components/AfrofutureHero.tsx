@@ -11,25 +11,27 @@ export default function AfrofutureHero() {
       transition={{ duration: 1 }}
       className="relative h-screen w-full overflow-hidden"
     >
-      {/* Background Video */}
-      {/* <video
+      {/* Photo first (fast first paint), then the festival video plays over it. */}
+      <Image
+        src="/bg.jpg"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="absolute inset-0 h-full w-full object-cover object-top"
+      />
+      <video
         autoPlay
         loop
         muted
         playsInline
-        className="absolute inset-0 w-full h-full object-cover"
+        preload="auto"
+        poster="/media/site/experience-poster.jpg"
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover"
       >
-        <source src="/media/videos/home-hero.mp4" type="video/mp4" />
-        Your browser does not support the video tag.
-      </video> */}
-
-      {/* Image Background */}
-      <Image
-        src="/bg.jpg"
-        alt="Afrofuture Hero Background"
-        fill
-        className="absolute inset-0 w-full h-full object-cover bg-top"
-      />
+        <source src="/media/videos/experience-480.mp4" type="video/mp4" />
+      </video>
 
       {/* Dark overlay */}
       <div className="absolute inset-0 bg-black/50" />

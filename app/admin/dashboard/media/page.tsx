@@ -22,6 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useLiveVersion } from '@/hooks/useLive';
 
 interface MediaApplication {
   id: number;
@@ -52,9 +53,11 @@ export default function MediaPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedApplication, setSelectedApplication] = useState<MediaApplication | null>(null);
 
+  const liveVersion = useLiveVersion(['media']);
   useEffect(() => {
     fetchApplications();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveVersion]);
 
   const fetchApplications = async () => {
     try {

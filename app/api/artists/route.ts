@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { db } from '@/lib/db';
 import { artistApplications } from '@/lib/schema';
 import { sendEmail, notifyTeam } from '@/lib/email';
@@ -76,6 +77,7 @@ export async function POST(request: NextRequest) {
       })
       .returning();
 
+    publishLive('artists');
     sendEmail({ to: email, ...artistApplicationReceived(stageName) });
     notifyTeam({
       ...teamNotice('New artist application', [['Stage name', stageName], ['Email', email], ['Phone', phone], ['City', city], ['Category', performanceCategory], ['Performance link', performanceLink]], '/admin/dashboard/artists'),

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import LoginAccess from '@/components/admin/LoginAccess';
 import { money, PageTitle, Tile } from '@/components/admin/ResourceManager';
 import { useAdminSession } from '@/components/admin/session-context';
+import { useLiveVersion } from '@/hooks/useLive';
 
 type Candidate = { memberId: number; name: string; category: string };
 
@@ -214,7 +215,8 @@ export default function TellersPage() {
       .catch(() => setError(true));
   }, []);
 
-  useEffect(load, [load]);
+  const liveVersion = useLiveVersion(['tellers', 'ticket-sales']);
+  useEffect(load, [load, liveVersion]);
 
   const sum = (key: 'ticketsAllocated' | 'ticketsSold' | 'peopleAdmitted' | 'cash') => (tellers ?? []).reduce((total, teller) => total + teller[key], 0);
 

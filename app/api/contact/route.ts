@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { db } from '@/lib/db';
 import { contactSubmissions } from '@/lib/schema';
 import { sendEmail, notifyTeam } from '@/lib/email';
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
       })
       .returning();
 
+    publishLive('contact');
     sendEmail({ to: email, ...contactReceived(firstName, subject) });
     notifyTeam({
       ...teamNotice('New contact message', [['From', `${firstName} ${lastName}`], ['Email', email], ['Subject', subject], ['Message', message]], '/admin/dashboard/support'),

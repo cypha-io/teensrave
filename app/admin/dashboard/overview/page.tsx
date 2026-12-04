@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, Camera, CheckCircle, Clock, ListChecks, Mail, MessageSquare, Music, Ticket, Users, Wallet, XCircle, type LucideIcon } from "lucide-react";
+import { useLiveVersion } from '@/hooks/useLive';
 
 type Submission = { id: number; status: string; submittedAt: string };
 type Artist = Submission & { stageName: string };
@@ -88,6 +89,8 @@ export default function OverviewPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState(false);
 
+  const liveVersion = useLiveVersion(['artists', 'media', 'contact', 'newsletter', 'news', 'shop', 'members', 'ticket-sales', 'tasks']);
+
   useEffect(() => {
     Promise.all([
       load<{ applications?: Artist[] }>("/api/artists"),
@@ -116,7 +119,7 @@ export default function OverviewPage() {
         })
       )
       .catch(() => setError(true));
-  }, []);
+  }, [liveVersion]);
 
   const heading = (
     <h1 className="mb-8 text-5xl leading-none text-white uppercase md:text-6xl" style={{ fontFamily: "Impact, Haettenschweiler, Arial Narrow Bold, sans-serif" }}>

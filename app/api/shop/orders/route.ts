@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { db } from '@/lib/db';
 import { inArray } from 'drizzle-orm';
 import { shopItems, shopOrders } from '@/lib/schema';
@@ -65,6 +66,7 @@ export async function POST(request: NextRequest) {
       })
       .returning();
 
+    publishLive('shop');
     try {
       sendEmail({ to: customerEmail, ...orderConfirmation(result[0], await orderLines(items)) });
     } catch (error) {

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { databaseError } from '@/lib/admin-api';
@@ -115,6 +116,7 @@ export async function PATCH(request: NextRequest) {
       recordId: memberId,
       summary: `${teller.name}: ${ticketsAllocated} tickets, ${admitLimit} people`,
     });
+    publishLive('tellers');
     return NextResponse.json({ ok: true });
   } catch (error) {
     return databaseError(error);
@@ -136,6 +138,7 @@ export async function POST(request: NextRequest) {
     if (!person) return NextResponse.json({ error: 'This person can’t be assigned. They may already be a teller or be inactive.' }, { status: 409 });
     await db.insert(posTellers).values({ memberId, ticketsAllocated, admitLimit });
     await db.insert(activityLog).values({ actor: session.email, action: 'created', resource: 'pos-tellers', recordId: memberId, summary: `${person.name}: assigned as teller` });
+    publishLive('tellers');
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {
     return databaseError(error);
@@ -156,6 +159,7 @@ export async function DELETE(request: NextRequest) {
     await db.delete(posTellerTickets).where(eq(posTellerTickets.memberId, memberId));
     await db.delete(posTellers).where(eq(posTellers.memberId, memberId));
     await db.insert(activityLog).values({ actor: session.email, action: 'deleted', resource: 'pos-tellers', recordId: memberId, summary: `${teller.name}: removed as teller` });
+    publishLive('tellers');
     return NextResponse.json({ ok: true });
   } catch (error) {
     return databaseError(error);

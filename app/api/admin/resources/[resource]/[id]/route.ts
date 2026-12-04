@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { isResourceKey, resources, type ResourceKey } from '@/lib/admin-resources';
@@ -48,6 +49,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     await afterSave(resource, row);
     await logActivity(session.email, 'updated', resource, row);
+    publishLive(resource);
     return NextResponse.json({ row });
   } catch (error) {
     return databaseError(error);
@@ -67,6 +69,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     const accountType = accountTypeFor[resource];
     if (accountType) await db.delete(userAccounts).where(and(eq(userAccounts.accountType, accountType), eq(userAccounts.refId, id)));
     await logActivity(session.email, 'deleted', resource, row);
+    publishLive(resource);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return databaseError(error);

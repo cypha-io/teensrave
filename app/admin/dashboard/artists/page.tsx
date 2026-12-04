@@ -25,6 +25,7 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { useLiveVersion } from '@/hooks/useLive';
 
 interface ArtistApplication {
   id: number;
@@ -83,9 +84,11 @@ export default function ArtistsPage() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const liveVersion = useLiveVersion(['artists']);
   useEffect(() => {
     fetchArtists();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveVersion]);
 
   const fetchArtists = async () => {
     try {

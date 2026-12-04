@@ -31,7 +31,7 @@ function apiAllowed(pathname: string, method: string, session: Session) {
   if (session.kind === "admin") return !pathname.startsWith("/api/portal");
   if (pathname.startsWith("/api/portal/")) return true;
   // Uploads and private files check the session themselves.
-  if (pathname === "/api/uploads" || pathname.startsWith("/api/admin/files/")) return true;
+  if (pathname === "/api/uploads" || pathname === "/api/live/token" || pathname.startsWith("/api/admin/files/")) return true;
   if (pathname === "/api/pos/tellers") return session.permissions.includes(`tellers.${method === "GET" ? "view" : "manage"}`);
   if (pathname.startsWith("/api/pos/")) return session.permissions.includes("pos.manage");
   // These routes apply each person's permissions themselves.

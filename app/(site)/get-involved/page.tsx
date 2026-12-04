@@ -1,5 +1,6 @@
+import JsonLd from '@/components/JsonLd';
 import type { Metadata } from 'next';
-import { pageMetadata } from '@/lib/seo';
+import { pageMetadata, breadcrumbSchema } from '@/lib/seo';
 import GetInvolved, { type FormChoice } from '@/components/GetInvolved';
 import PageHero from '@/components/PageHero';
 
@@ -15,6 +16,7 @@ export default async function GetInvolvedPage({ searchParams }: { searchParams: 
 
   return (
     <>
+      <JsonLd data={breadcrumbSchema('Get Involved', '/get-involved')} />
       <PageHero
         compact
         title="Get"

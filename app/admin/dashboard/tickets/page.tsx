@@ -4,18 +4,20 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { useAdminSession } from '@/components/admin/session-context';
 import ResourceManager, { fetchRows, money, PageTitle, saveRow, Tile, type Row } from '@/components/admin/ResourceManager';
+import { useLiveVersion } from '@/hooks/useLive';
 
 const tabs = ['Overview', 'Ticket Types', 'Sales'] as const;
 
 function Overview() {
   const [data, setData] = useState<{ types: Row[]; sales: Row[] } | null>(null);
   const [error, setError] = useState(false);
+  const liveVersion = useLiveVersion(['ticket-types', 'ticket-sales']);
 
   useEffect(() => {
     Promise.all([fetchRows('ticket-types'), fetchRows('ticket-sales')])
       .then(([types, sales]) => setData({ types, sales }))
       .catch(() => setError(true));
-  }, []);
+  }, [liveVersion]);
 
   if (error) return <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">Ticket data couldn&apos;t be loaded. Refresh to try again.</p>;
   if (!data) return <p className="text-neutral-400">Loading…</p>;

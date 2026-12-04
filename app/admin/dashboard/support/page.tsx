@@ -22,6 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useLiveVersion } from '@/hooks/useLive';
 
 interface ContactSubmission {
   id: number;
@@ -42,9 +43,11 @@ export default function SupportPage() {
   const [selectedSubmission, setSelectedSubmission] = useState<ContactSubmission | null>(null);
   const [replyMessage, setReplyMessage] = useState("");
 
+  const liveVersion = useLiveVersion(['contact']);
   useEffect(() => {
     fetchSubmissions();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveVersion]);
 
   const fetchSubmissions = async () => {
     try {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { db } from '@/lib/db';
 import { newsletterSubscribers } from '@/lib/schema';
 import { eq } from 'drizzle-orm';
@@ -49,6 +50,7 @@ export async function POST(request: NextRequest) {
       })
       .returning();
 
+    publishLive('newsletter');
     sendEmail({ to: email, ...newsletterWelcome(name) });
 
     return NextResponse.json(

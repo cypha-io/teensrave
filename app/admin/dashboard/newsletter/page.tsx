@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useLiveVersion } from '@/hooks/useLive';
 
 interface Subscriber {
   id: number;
@@ -38,9 +39,11 @@ export default function NewsletterPage() {
   const [newsletterSubject, setNewsletterSubject] = useState("");
   const [newsletterContent, setNewsletterContent] = useState("");
 
+  const liveVersion = useLiveVersion(['newsletter']);
   useEffect(() => {
     fetchSubscribers();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveVersion]);
 
   const fetchSubscribers = async () => {
     try {

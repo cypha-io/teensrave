@@ -1,12 +1,13 @@
+import JsonLd from '@/components/JsonLd';
 import type { Metadata } from 'next';
-import { pageMetadata } from '@/lib/seo';
+import { pageMetadata, breadcrumbSchema } from '@/lib/seo';
 import Image from 'next/image';
 import CtaBand from '@/components/CtaBand';
 import PageHero from '@/components/PageHero';
 
 export const metadata: Metadata = pageMetadata({
   title: "The Experience",
-  description: "Step inside TeensRave: the sound, the lights, the crowd and the moments that define the festival.",
+  description: "Step inside TeensRave in Accra: live performances, DJs, lights and a crowd of thousands. See what makes Ghana's biggest teen festival unforgettable.",
   path: "/experience",
 });
 export const revalidate = 60;
@@ -16,7 +17,8 @@ const photos = ['/1.jpg', '/2.jpg', '/3.jpg'];
 export default function ExperiencePage() {
   return (
     <>
-      <PageHero title="The" outline="Experience" longTitle video="/media/videos/experience.mp4" cta={{ label: 'See The Moments', href: '#moments' }} />
+      <JsonLd data={breadcrumbSchema('The Experience', '/experience')} />
+      <PageHero title="The" outline="Experience" longTitle image="/1.jpg" cta={{ label: 'See The Moments', href: '#moments' }} />
 
       <section id="moments" className="w-full scroll-mt-16 bg-black py-16 md:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

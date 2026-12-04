@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { activityLog, ticketSales, ticketTypes } from '@/lib/schema';
@@ -69,6 +70,7 @@ export async function POST(request: NextRequest) {
       await db.insert(activityLog).values({ actor: session.email, action: 'updated', resource: 'ticket-sales', summary: `${valid.length} POS sale(s) uploaded from ${deviceLabel ?? 'a device'}` });
     }
 
+    if (valid.length > 0) publishLive('ticket-sales', 'tellers');
     return NextResponse.json({ accepted: valid.map((sale: any) => sale.clientRef), rejected });
   } catch (error) {
     console.error('POS sync error:', error);

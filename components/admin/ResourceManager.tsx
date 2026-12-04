@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { resources, type Field, type ResourceKey } from '@/lib/admin-resources';
 import { allPermissions, permissionSections, resourceSection } from '@/lib/permissions';
 import { useAdminSession } from './session-context';
+import { useLiveVersion } from '@/hooks/useLive';
 
 export type Row = Record<string, any>;
 
@@ -180,6 +181,7 @@ export default function ResourceManager({ resource, title, singular, fixed, rowA
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const liveVersion = useLiveVersion([resource]);
   const reload = useCallback(async () => {
     try {
       const [list, ...related] = await Promise.all([fetchRows(resource), ...sourceKeys.map((key) => fetchRows(key, true))]);
@@ -199,7 +201,7 @@ export default function ResourceManager({ resource, title, singular, fixed, rowA
     return () => {
       cancelled = true;
     };
-  }, [reload]);
+  }, [reload, liveVersion]);
 
   const display = useCallback(
     (field: Field, row: Row): string => {

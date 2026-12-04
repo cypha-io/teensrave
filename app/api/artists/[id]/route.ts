@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { db } from '@/lib/db';
 import { artistApplications } from '@/lib/schema';
 import { eq } from 'drizzle-orm';
@@ -47,6 +48,7 @@ export async function PATCH(
     }
 
     const updated = result[0];
+    publishLive('artists');
     if (previous && previous.status !== status && (status === 'approved' || status === 'rejected')) {
       sendEmail({ to: updated.email, ...applicationDecision('artist', updated.stageName, status === 'approved', reviewerNotes) });
     }

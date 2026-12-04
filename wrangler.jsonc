@@ -3,11 +3,19 @@
   // TeensRave on Cloudflare Workers (Next.js via @opennextjs/cloudflare).
   // Deploy with `npm run deploy` (production) or `npm run deploy -- --env staging`; see scripts/deploy.mjs.
   "name": "teensrave",
-  "main": ".open-next/worker.js",
+  // Custom entry: www redirect, edge cache for images/media and live updates, then the OpenNext handler.
+  "main": "worker/index.mjs",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "keep_names": false,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Run close to the database (Neon, us-east-1) when that's faster for requests that query it.
+  "placement": { "mode": "smart" },
+  // Cloudflare Images resizes and converts images for next/image (/_next/image) to WebP/AVIF.
+  "images": { "binding": "IMAGES" },
+  // Live updates for staff dashboards (WebSocket hibernation, SQLite-backed Durable Object).
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
+  "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["LiveHub"] }],
   // Self-reference used by OpenNext to revalidate pages in the background.
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "teensrave" }],
   // Cache for the site's revalidating pages (home, events, gallery, experience).
@@ -37,6 +45,9 @@
       "name": "teensrave-staging",
       "workers_dev": true,
       "routes": [],
+      "placement": { "mode": "smart" },
+      "images": { "binding": "IMAGES" },
+      "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "teensrave-staging" }],
       "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "d32185c7798548cf98a4f65d7fd54015" }],
       // remote: `npm run dev` reads and writes the real dev bucket.

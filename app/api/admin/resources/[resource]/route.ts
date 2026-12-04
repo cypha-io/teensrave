@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
+import { publishLive } from '@/lib/live';
 import { asc, desc } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { isResourceKey, resources } from '@/lib/admin-resources';
@@ -57,6 +58,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     const [row] = await db.insert(tables[resource]).values(values).returning();
     await afterSave(resource, row);
     await logActivity(session.email, 'created', resource, row);
+    publishLive(resource);
     return NextResponse.json({ row }, { status: 201 });
   } catch (error) {
     return databaseError(error);

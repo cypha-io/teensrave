@@ -24,9 +24,13 @@ export const organizationSchema = {
   '@type': 'Organization',
   name: SITE_NAME,
   url: SITE_URL,
-  logo: `${SITE_URL}/icon.png`,
+  logo: `${SITE_URL}/logo.png`,
+  image: `${SITE_URL}/opengraph-image`,
   description: SITE_DESCRIPTION,
   email: 'infousteensrave@gmail.com',
+  address: { '@type': 'PostalAddress', addressLocality: 'Accra', addressCountry: 'GH' },
+  areaServed: { '@type': 'Country', name: 'Ghana' },
+  contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'infousteensrave@gmail.com', url: `${SITE_URL}/contact` },
   sameAs: [
     'https://www.instagram.com/teensrave_festival/',
     'https://www.tiktok.com/@teensrave',
@@ -43,3 +47,15 @@ export const websiteSchema = {
   alternateName: ['Teens Rave', 'TeensRave Festival'],
   url: `${SITE_URL}/`,
 };
+
+/** Breadcrumb trail (Home › Page) so search results show the page's place in the site. */
+export function breadcrumbSchema(name: string, path: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name, item: `${SITE_URL}${path}` },
+    ],
+  };
+}
