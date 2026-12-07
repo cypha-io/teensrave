@@ -10,8 +10,10 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
  * The response is a Laravel paginator: { success, data: { data: [...orders], last_page, total, ... }, meta }.
  * Chale allows 30 requests a minute, so the combined result is cached at the edge for CACHE_SECONDS.
  *
- * Chale hasn't documented an order's fields, so normalizeOrder() reads the common names and keeps the
- * original object in `raw` (shown in the admin page) until the real shape is confirmed.
+ * Each order is a flat object:
+ *   { orderID, customerName, customerEmail, customerPhone, ticketType, quantity, unitPrice, AmountPaid,
+ *     status, paymentStatus, date_paid, discount }
+ * normalizeOrder() keeps those fields one-to-one (numbers parsed, Chale's "0" placeholder email dropped).
  */
 
 const BASE_URL = 'https://app.chaleapp.org/api/v1';
@@ -22,19 +24,19 @@ const CACHE_SECONDS = 60;
 type Raw = Record<string, unknown>;
 
 export type ChaleOrder = {
-  id: string;
-  reference: string | null;
-  buyerName: string | null;
-  email: string | null;
-  phone: string | null;
-  ticket: string | null;
+  orderId: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  ticketType: string | null;
   quantity: number;
-  amount: number;
-  currency: string;
+  unitPrice: number;
+  discount: number;
+  amountPaid: number;
   status: string | null;
+  paymentStatus: string | null;
+  datePaid: string | null;
   paid: boolean;
-  createdAt: string | null;
-  raw: Raw;
 };
 
 export type ChaleSummary = {
@@ -64,58 +66,38 @@ function settings() {
   return { key: String(env.CHALE_API_KEY ?? '').trim(), eventId: String(env.CHALE_EVENT_ID ?? '259').trim() };
 }
 
-/** First non-empty value among dotted paths, e.g. pick(o, 'customer.email', 'email'). */
-function pick(source: Raw, ...paths: string[]): unknown {
-  for (const path of paths) {
-    let value: unknown = source;
-    for (const part of path.split('.')) value = value && typeof value === 'object' ? (value as Raw)[part] : undefined;
-    if (value !== undefined && value !== null && value !== '') return value;
-  }
-  return undefined;
-}
-
-const text = (value: unknown) => (value === undefined || value === null || value === '' ? null : typeof value === 'object' ? null : String(value));
+const text = (value: unknown) => (value === undefined || value === null || value === '' || typeof value === 'object' ? null : String(value));
 const number = (value: unknown) => {
   const n = typeof value === 'number' ? value : Number(String(value ?? '').replace(/[^0-9.-]/g, ''));
   return Number.isFinite(n) ? n : 0;
 };
 
-const PAID = /^(paid|complete|completed|success|successful|succeeded|confirmed|approved|fulfilled)$/i;
+const PAID = /^(paid|complete|completed|success|successful|succeeded)$/i;
 const PENDING = /^(pending|processing|initiated|awaiting.*|unpaid|created|new)$/i;
 
-/** Line items, if the order lists tickets individually. */
-function lineItems(order: Raw): Raw[] {
-  const list = pick(order, 'items', 'order_items', 'tickets', 'ticket_items', 'line_items', 'attendees');
-  return Array.isArray(list) ? (list.filter((item) => item && typeof item === 'object') as Raw[]) : [];
-}
-
 export function normalizeOrder(order: Raw): ChaleOrder {
-  const items = lineItems(order);
-  const itemTickets = items.map((item) => text(pick(item, 'ticket.name', 'ticket_type.name', 'ticket_name', 'ticket_type', 'name', 'title'))).filter(Boolean);
-  const itemQuantity = items.reduce((sum, item) => sum + (number(pick(item, 'quantity', 'qty')) || 1), 0);
-
-  const status = text(pick(order, 'payment_status', 'status', 'state', 'payment.status'));
-  const firstName = text(pick(order, 'first_name', 'customer.first_name', 'user.first_name'));
-  const lastName = text(pick(order, 'last_name', 'customer.last_name', 'user.last_name'));
-
+  const email = text(order.customerEmail);
+  const paymentStatus = text(order.paymentStatus);
+  const quantity = number(order.quantity) || 1;
+  const unitPrice = number(order.unitPrice);
+  const discount = number(order.discount);
+  // Revenue is what the buyer paid; if Chale leaves AmountPaid empty, work it out from the price.
+  const amountPaid = text(order.AmountPaid) !== null ? number(order.AmountPaid) : Math.max(quantity * unitPrice - discount, 0);
   return {
-    id: text(pick(order, 'id', 'order_id', 'uuid', 'reference', 'order_number')) ?? crypto.randomUUID(),
-    reference: text(pick(order, 'reference', 'order_number', 'order_no', 'code', 'ref', 'transaction_reference', 'transaction_id')),
-    buyerName:
-      text(pick(order, 'customer_name', 'buyer_name', 'full_name', 'name', 'customer.name', 'buyer.name', 'user.name')) ??
-      ([firstName, lastName].filter(Boolean).join(' ') || null),
-    email: text(pick(order, 'email', 'customer_email', 'buyer_email', 'customer.email', 'buyer.email', 'user.email')),
-    phone: text(pick(order, 'phone', 'phone_number', 'customer_phone', 'msisdn', 'mobile', 'customer.phone', 'buyer.phone', 'user.phone')),
-    ticket:
-      text(pick(order, 'ticket_name', 'ticket.name', 'ticket_type.name', 'ticket_type', 'ticket_category', 'package.name')) ??
-      ([...new Set(itemTickets)].join(', ') || null),
-    quantity: number(pick(order, 'quantity', 'qty', 'tickets_count', 'ticket_count', 'number_of_tickets')) || itemQuantity || 1,
-    amount: number(pick(order, 'total', 'total_amount', 'amount', 'grand_total', 'amount_paid', 'total_price', 'price')),
-    currency: text(pick(order, 'currency', 'currency_code')) ?? 'GHS',
-    status,
-    paid: status ? PAID.test(status) : Boolean(pick(order, 'paid_at', 'is_paid')),
-    createdAt: text(pick(order, 'paid_at', 'created_at', 'createdAt', 'date', 'ordered_at')),
-    raw: order,
+    orderId: text(order.orderID) ?? crypto.randomUUID(),
+    customerName: text(order.customerName),
+    // Chale sends "0" when the buyer gave no email.
+    customerEmail: email && email.includes('@') ? email : null,
+    customerPhone: text(order.customerPhone),
+    ticketType: text(order.ticketType),
+    quantity,
+    unitPrice,
+    discount,
+    amountPaid,
+    status: text(order.status),
+    paymentStatus,
+    datePaid: text(order.date_paid),
+    paid: paymentStatus ? PAID.test(paymentStatus) : false,
   };
 }
 
@@ -123,19 +105,19 @@ export function summarize(orders: ChaleOrder[]): ChaleSummary {
   const paid = orders.filter((order) => order.paid);
   const byTicket = new Map<string, { ticket: string; orders: number; tickets: number; revenue: number }>();
   for (const order of paid) {
-    const name = order.ticket ?? 'Unspecified';
+    const name = order.ticketType ?? 'Unspecified';
     const row = byTicket.get(name) ?? { ticket: name, orders: 0, tickets: 0, revenue: 0 };
     row.orders += 1;
     row.tickets += order.quantity;
-    row.revenue += order.amount;
+    row.revenue += order.amountPaid;
     byTicket.set(name, row);
   }
   return {
     orders: orders.length,
     paidOrders: paid.length,
     ticketsSold: paid.reduce((sum, order) => sum + order.quantity, 0),
-    revenue: paid.reduce((sum, order) => sum + order.amount, 0),
-    pendingOrders: orders.filter((order) => !order.paid && order.status && PENDING.test(order.status)).length,
+    revenue: paid.reduce((sum, order) => sum + order.amountPaid, 0),
+    pendingOrders: orders.filter((order) => !order.paid && order.paymentStatus && PENDING.test(order.paymentStatus)).length,
     byTicket: [...byTicket.values()].sort((a, b) => b.revenue - a.revenue),
   };
 }
@@ -159,7 +141,7 @@ async function fetchFromChale(key: string, eventId: string): Promise<ChaleResult
   const raw = [...first.orders];
   const pages = Math.min(first.lastPage, MAX_PAGES);
   for (let page = 2; page <= pages; page++) raw.push(...(await fetchPage(key, eventId, page)).orders);
-  const orders = raw.map(normalizeOrder).sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  const orders = raw.map(normalizeOrder).sort((a, b) => String(b.datePaid ?? '').localeCompare(String(a.datePaid ?? '')));
   return { orders, summary: summarize(orders), total: first.total, fetchedAt: new Date().toISOString(), eventId };
 }
 

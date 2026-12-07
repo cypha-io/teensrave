@@ -1,27 +1,28 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 import ResourceManager, { money, PageTitle, Pill, Tile } from '@/components/admin/ResourceManager';
 
 // Online tickets are sold by Chale; this page reads their orders API through /api/admin/chale/orders.
 const tabs = ['Overview', 'Orders', 'Ticket Types'] as const;
 const REFRESH_MS = 60_000;
 
+// One Chale order, field for field (see lib/chale.ts).
 type Order = {
-  id: string;
-  reference: string | null;
-  buyerName: string | null;
-  email: string | null;
-  phone: string | null;
-  ticket: string | null;
+  orderId: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  ticketType: string | null;
   quantity: number;
-  amount: number;
-  currency: string;
+  unitPrice: number;
+  discount: number;
+  amountPaid: number;
   status: string | null;
+  paymentStatus: string | null;
+  datePaid: string | null;
   paid: boolean;
-  createdAt: string | null;
-  raw: Record<string, unknown>;
 };
 
 type Summary = {
@@ -37,7 +38,7 @@ type Data = { orders: Order[]; summary: Summary; total: number; fetchedAt: strin
 
 const formatDate = (value: string | null) => {
   if (!value) return '—';
-  const date = new Date(value);
+  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T'));
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
@@ -123,6 +124,16 @@ function Overview({ data }: { data: Data }) {
               </tr>
             ))}
           </tbody>
+          {summary.byTicket.length > 1 && (
+            <tfoot>
+              <tr className="border-t border-white/10 font-semibold text-white">
+                <td className="px-5 py-3">Total</td>
+                <td className="px-5 py-3">{summary.paidOrders.toLocaleString()}</td>
+                <td className="px-5 py-3">{summary.ticketsSold.toLocaleString()}</td>
+                <td className="px-5 py-3">{money(summary.revenue)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
         {summary.byTicket.length === 0 && <p className="px-5 py-12 text-center text-sm text-neutral-400">No paid orders on Chale yet.</p>}
       </div>
@@ -130,20 +141,40 @@ function Overview({ data }: { data: Data }) {
   );
 }
 
+const columns: { label: string; cell: (order: Order) => React.ReactNode; className?: string }[] = [
+  { label: 'Order ID', cell: (o) => o.orderId, className: 'font-mono text-xs' },
+  { label: 'Customer', cell: (o) => o.customerName ?? '—', className: 'font-semibold text-white' },
+  { label: 'Email', cell: (o) => o.customerEmail ?? '—' },
+  { label: 'Phone', cell: (o) => o.customerPhone ?? '—' },
+  { label: 'Ticket type', cell: (o) => o.ticketType ?? '—' },
+  { label: 'Qty', cell: (o) => o.quantity },
+  { label: 'Unit price', cell: (o) => money(o.unitPrice) },
+  { label: 'Discount', cell: (o) => money(o.discount) },
+  { label: 'Amount paid', cell: (o) => money(o.amountPaid), className: 'font-semibold text-white' },
+  { label: 'Status', cell: (o) => (o.status ? <Pill value={o.status} /> : '—') },
+  { label: 'Payment', cell: (o) => (o.paymentStatus ? <Pill value={o.paymentStatus.toLowerCase()} /> : '—') },
+  { label: 'Date paid', cell: (o) => formatDate(o.datePaid) },
+];
+
 function Orders({ data }: { data: Data }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
-  const [open, setOpen] = useState<string | null>(null);
+  const [ticketType, setTicketType] = useState('all');
 
-  const statuses = useMemo(() => [...new Set(data.orders.map((order) => order.status).filter(Boolean))] as string[], [data.orders]);
+  const unique = (values: (string | null)[]) => [...new Set(values.filter(Boolean))] as string[];
+  const statuses = useMemo(() => unique(data.orders.map((order) => order.paymentStatus)), [data.orders]);
+  const ticketTypes = useMemo(() => unique(data.orders.map((order) => order.ticketType)), [data.orders]);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     return data.orders.filter(
       (order) =>
-        (status === 'all' || order.status === status) &&
-        (!term || [order.reference, order.buyerName, order.email, order.phone, order.ticket].some((value) => value?.toLowerCase().includes(term)))
+        (status === 'all' || order.paymentStatus === status) &&
+        (ticketType === 'all' || order.ticketType === ticketType) &&
+        (!term || [order.orderId, order.customerName, order.customerEmail, order.customerPhone].some((value) => value?.toLowerCase().includes(term)))
     );
-  }, [data.orders, query, status]);
+  }, [data.orders, query, status, ticketType]);
+
+  const selectClass = 'rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white focus:border-green-500 focus:outline-none';
 
   return (
     <>
@@ -152,17 +183,18 @@ function Orders({ data }: { data: Data }) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, email, phone or reference"
+          placeholder="Search name, email, phone or order ID"
           aria-label="Search orders"
           className="min-w-0 flex-1 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white placeholder-neutral-500 focus:border-green-500 focus:outline-none"
         />
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          aria-label="Filter by status"
-          className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white focus:border-green-500 focus:outline-none"
-        >
-          <option value="all">All statuses</option>
+        <select value={ticketType} onChange={(e) => setTicketType(e.target.value)} aria-label="Filter by ticket type" className={selectClass}>
+          <option value="all">All ticket types</option>
+          {ticketTypes.map((value) => (
+            <option key={value} value={value}>{value}</option>
+          ))}
+        </select>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by payment status" className={selectClass}>
+          <option value="all">All payment statuses</option>
           {statuses.map((value) => (
             <option key={value} value={value}>{value}</option>
           ))}
@@ -173,47 +205,18 @@ function Orders({ data }: { data: Data }) {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-white/10 text-xs font-semibold text-neutral-400">
-              <th className="w-10 px-3 py-3"><span className="sr-only">Details</span></th>
-              {['Buyer', 'Ticket', 'Qty', 'Amount', 'Status', 'Date', 'Reference'].map((heading) => (
-                <th key={heading} className="px-5 py-3 whitespace-nowrap">{heading}</th>
+              {columns.map((column) => (
+                <th key={column.label} className="px-5 py-3 whitespace-nowrap">{column.label}</th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-white/10 text-neutral-200">
             {visible.map((order) => (
-              <Fragment key={order.id}>
-                <tr>
-                  <td className="px-3 py-3">
-                    <button
-                      type="button"
-                      aria-expanded={open === order.id}
-                      aria-label={`Show all details for order ${order.reference ?? order.id}`}
-                      onClick={() => setOpen(open === order.id ? null : order.id)}
-                      className="rounded-full p-1 text-neutral-400 hover:bg-white/10 hover:text-white"
-                    >
-                      {open === order.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                    </button>
-                  </td>
-                  <td className="px-5 py-3">
-                    <p className="font-semibold text-white">{order.buyerName ?? '—'}</p>
-                    <p className="text-xs text-neutral-400">{[order.email, order.phone].filter(Boolean).join(' · ') || '—'}</p>
-                  </td>
-                  <td className="px-5 py-3 whitespace-nowrap">{order.ticket ?? '—'}</td>
-                  <td className="px-5 py-3">{order.quantity}</td>
-                  <td className="px-5 py-3 whitespace-nowrap">{money(order.amount)}</td>
-                  <td className="px-5 py-3">{order.status ? <Pill value={order.status} /> : '—'}</td>
-                  <td className="px-5 py-3 whitespace-nowrap">{formatDate(order.createdAt)}</td>
-                  <td className="px-5 py-3 font-mono text-xs whitespace-nowrap">{order.reference ?? '—'}</td>
-                </tr>
-                {open === order.id && (
-                  <tr>
-                    <td colSpan={8} className="bg-black/30 px-5 py-4">
-                      <p className="mb-2 text-xs font-semibold text-neutral-400">Everything Chale sent for this order</p>
-                      <pre className="max-h-80 overflow-auto rounded-xl bg-black/50 p-4 text-xs text-neutral-300">{JSON.stringify(order.raw, null, 2)}</pre>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
+              <tr key={order.orderId}>
+                {columns.map((column) => (
+                  <td key={column.label} className={`px-5 py-3 whitespace-nowrap ${column.className ?? ''}`}>{column.cell(order)}</td>
+                ))}
+              </tr>
             ))}
           </tbody>
         </table>
@@ -221,7 +224,10 @@ function Orders({ data }: { data: Data }) {
           <p className="px-5 py-12 text-center text-sm text-neutral-400">{data.orders.length === 0 ? 'No orders on Chale yet.' : 'No orders match your search.'}</p>
         )}
       </div>
-      {data.total > data.orders.length && <p className="mt-3 text-xs text-neutral-400">Showing the latest {data.orders.length.toLocaleString()} of {data.total.toLocaleString()} orders.</p>}
+      <p className="mt-3 text-xs text-neutral-400">
+        {visible.length.toLocaleString()} of {data.total.toLocaleString()} orders
+        {data.total > data.orders.length && ` (latest ${data.orders.length.toLocaleString()} loaded)`}
+      </p>
     </>
   );
 }
