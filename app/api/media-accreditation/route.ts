@@ -5,6 +5,7 @@ import { mediaAccreditation } from '@/lib/schema';
 import { sendEmail, notifyTeam } from '@/lib/email';
 import { limitPublicForm } from '@/lib/rate-limit';
 import { mediaApplicationReceived, teamNotice } from '@/lib/email-templates';
+import { field, FieldError, isEmail, stringList, withRetry } from '@/lib/form-fields';
 import { DOCUMENT_TYPES, MAX_DOCUMENT_BYTES, storeFile } from '@/lib/media';
 
 export async function POST(request: NextRequest) {
@@ -20,39 +21,33 @@ export async function POST(request: NextRequest) {
 
     const formData = await request.formData();
 
-    // Extract form fields
-    const fullName = formData.get('fullName') as string;
-    const email = formData.get('email') as string;
-    const phone = formData.get('phone') as string;
-    const mediaOutlet = formData.get('mediaOutlet') as string;
-    const mediaType = formData.get('mediaType') as string;
-    const portfolioWebsite = formData.get('portfolioWebsite') as string;
-    const socialMediaHandles = formData.get('socialMediaHandles') as string;
-    const accreditationCategory = formData.get('accreditationCategory') as string;
-    const previousCoverage = formData.get('previousCoverage') as string;
-    const interestedAspects = JSON.parse(formData.get('interestedAspects') as string || '[]');
-    const audienceReach = formData.get('audienceReach') as string;
-    const audienceDescription = formData.get('audienceDescription') as string;
-    const agreementsAccepted = JSON.parse(formData.get('agreementsAccepted') as string || '[]');
-    const signature = formData.get('signature') as string;
+    const fullName = field(formData.get('fullName'), 'Full name', 255);
+    const email = field(formData.get('email'), 'Email', 255);
+    const phone = field(formData.get('phone'), 'Phone number', 50);
+    const mediaOutlet = field(formData.get('mediaOutlet'), 'Media outlet', 255);
+    const mediaType = field(formData.get('mediaType'), 'Media type', 100);
+    const portfolioWebsite = field(formData.get('portfolioWebsite'), 'Portfolio/website link', 500);
+    const socialMediaHandles = field(formData.get('socialMediaHandles'), 'Social media handles', 5000);
+    const accreditationCategory = field(formData.get('accreditationCategory'), 'Accreditation category', 100);
+    const previousCoverage = field(formData.get('previousCoverage'), 'Previous coverage', 5000);
+    const interestedAspects = stringList(formData.get('interestedAspects'));
+    const audienceReach = field(formData.get('audienceReach'), 'Audience reach', 100);
+    const audienceDescription = field(formData.get('audienceDescription'), 'Audience description', 5000);
+    const agreementsAccepted = stringList(formData.get('agreementsAccepted'));
+    const signature = field(formData.get('signature'), 'Signature', 255);
 
     const proofOfWorkFile = formData.get('proofOfWork');
     const proofOfWork = proofOfWorkFile instanceof File && proofOfWorkFile.size > 0 ? proofOfWorkFile : null;
 
-    // Validate required fields
-    if (!fullName || !email || !phone || !mediaOutlet || !mediaType || !portfolioWebsite ||
-        !socialMediaHandles || !accreditationCategory || !previousCoverage ||
-        interestedAspects.length < 2 || !audienceReach || !audienceDescription ||
-        agreementsAccepted.length !== 5 || !signature) {
+    // The form asks for at least one aspect; this used to demand two, so valid forms were rejected.
+    if (interestedAspects.length < 1 || agreementsAccepted.length !== 5) {
       return NextResponse.json(
-        { error: 'All required fields must be filled out, including at least 2 interested aspects and all 5 agreements' },
+        { error: 'Please choose at least one aspect to capture and accept all 5 agreements.' },
         { status: 400 }
       );
     }
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!isEmail(email)) {
       return NextResponse.json(
         { error: 'Please enter a valid email address' },
         { status: 400 }
@@ -73,7 +68,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Insert media accreditation application
-    const result = await db
+    const result = await withRetry<unknown[]>(() => db
       .insert(mediaAccreditation)
       .values({
         fullName,
@@ -93,7 +88,7 @@ export async function POST(request: NextRequest) {
         agreementsAccepted,
         signature,
       })
-      .returning();
+      .returning());
 
     publishLive('media');
     sendEmail({ to: email, ...mediaApplicationReceived(fullName, mediaOutlet) });
@@ -110,9 +105,12 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof FieldError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Media accreditation submission error:', error);
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: 'We could not save your application just now. Please try again in a minute.' },
       { status: 500 }
     );
   }

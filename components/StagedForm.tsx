@@ -1,7 +1,9 @@
 'use client';
 
-import { Children, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Children, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+
+const noSubscribe = () => () => {};
 
 type StagedFormProps = {
   stages: string[];
@@ -20,6 +22,9 @@ export default function StagedForm({ stages, children, onSubmit, isSubmitting, m
   const [stageError, setStageError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const lastStep = stages.length - 1;
+  // Until React takes over, pressing Next does a plain browser submit: a GET to /get-involved
+  // that drops ?form=, puts the answers in the URL and lands people back at the top of the page.
+  const ready = useSyncExternalStore(noSubscribe, () => true, () => false);
 
   const scrollToCard = () => {
     requestAnimationFrame(() => {
@@ -112,7 +117,7 @@ export default function StagedForm({ stages, children, onSubmit, isSubmitting, m
         )}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || !ready}
           className="ml-auto inline-flex items-center gap-2 rounded-full bg-green-600 px-6 py-3 font-semibold text-white transition-colors duration-200 hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-green-500"
         >
           {step < lastStep ? (

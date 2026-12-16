@@ -156,10 +156,11 @@ const MediaAccreditationSection: React.FC = () => {
         body: submitData,
       });
 
-      const result = await response.json();
+      // A Cloudflare error page is HTML, so don't assume the reply is JSON.
+      const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(result.error || 'Failed to submit application');
+        throw new Error(result.error || `Something went wrong (error ${response.status}). Please try again in a minute.`);
       }
 
       setSubmitMessage('Your media accreditation application has been submitted successfully! We will review your application and get back to you soon.');
@@ -285,6 +286,7 @@ const MediaAccreditationSection: React.FC = () => {
                     type="text"
                     id="fullName"
                     name="fullName"
+                    maxLength={255}
                     value={formData.fullName}
                     onChange={handleInputChange}
                     required
@@ -301,6 +303,7 @@ const MediaAccreditationSection: React.FC = () => {
                     type="email"
                     id="email"
                     name="email"
+                    maxLength={255}
                     value={formData.email}
                     onChange={handleInputChange}
                     required
@@ -317,6 +320,7 @@ const MediaAccreditationSection: React.FC = () => {
                     type="tel"
                     id="phone"
                     name="phone"
+                    maxLength={50}
                     value={formData.phone}
                     onChange={handleInputChange}
                     required
@@ -338,6 +342,7 @@ const MediaAccreditationSection: React.FC = () => {
                     type="text"
                     id="mediaOutlet"
                     name="mediaOutlet"
+                    maxLength={255}
                     value={formData.mediaOutlet}
                     onChange={handleInputChange}
                     required
@@ -377,6 +382,7 @@ const MediaAccreditationSection: React.FC = () => {
                     type="url"
                     id="portfolioWebsite"
                     name="portfolioWebsite"
+                    maxLength={500}
                     value={formData.portfolioWebsite}
                     onChange={handleInputChange}
                     required
@@ -392,6 +398,7 @@ const MediaAccreditationSection: React.FC = () => {
                   <textarea
                     id="socialMediaHandles"
                     name="socialMediaHandles"
+                    maxLength={5000}
                     value={formData.socialMediaHandles}
                     onChange={handleInputChange}
                     required
@@ -433,6 +440,7 @@ const MediaAccreditationSection: React.FC = () => {
                   <textarea
                     id="previousCoverage"
                     name="previousCoverage"
+                    maxLength={5000}
                     value={formData.previousCoverage}
                     onChange={handleInputChange}
                     required
@@ -481,6 +489,7 @@ const MediaAccreditationSection: React.FC = () => {
                     type="text"
                     id="audienceReach"
                     name="audienceReach"
+                    maxLength={100}
                     value={formData.audienceReach}
                     onChange={handleInputChange}
                     required
@@ -496,6 +505,7 @@ const MediaAccreditationSection: React.FC = () => {
                   <textarea
                     id="audienceDescription"
                     name="audienceDescription"
+                    maxLength={5000}
                     value={formData.audienceDescription}
                     onChange={handleInputChange}
                     required
@@ -622,6 +632,7 @@ const MediaAccreditationSection: React.FC = () => {
                     type="text"
                     id="signature"
                     name="signature"
+                    maxLength={255}
                     value={formData.signature}
                     onChange={handleInputChange}
                     required

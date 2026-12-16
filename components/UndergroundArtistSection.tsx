@@ -141,10 +141,11 @@ const UndergroundArtistSection: React.FC = () => {
         body: JSON.stringify(data),
       });
 
-      const result = await response.json();
+      // A Cloudflare error page is HTML, so don't assume the reply is JSON.
+      const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(result.error || 'Failed to submit application');
+        throw new Error(result.error || `Something went wrong (error ${response.status}). Please try again in a minute.`);
       }
 
       setSubmitMessage('Your artist application has been submitted successfully! We will review your application and get back to you soon.');
@@ -196,6 +197,7 @@ const UndergroundArtistSection: React.FC = () => {
                       type="text"
                       id="stageName"
                       name="stageName"
+                      maxLength={255}
                       value={formData.stageName}
                       onChange={handleInputChange}
                       required
@@ -248,6 +250,7 @@ const UndergroundArtistSection: React.FC = () => {
                       type="tel"
                       id="phone"
                       name="phone"
+                      maxLength={50}
                       value={formData.phone}
                       onChange={handleInputChange}
                       required
@@ -263,6 +266,7 @@ const UndergroundArtistSection: React.FC = () => {
                       type="email"
                       id="email"
                       name="email"
+                      maxLength={255}
                       value={formData.email}
                       onChange={handleInputChange}
                       required
@@ -278,6 +282,7 @@ const UndergroundArtistSection: React.FC = () => {
                       type="text"
                       id="city"
                       name="city"
+                      maxLength={255}
                       value={formData.city}
                       onChange={handleInputChange}
                       required
@@ -321,6 +326,7 @@ const UndergroundArtistSection: React.FC = () => {
                     <textarea
                       id="styleDescription"
                       name="styleDescription"
+                      maxLength={5000}
                       value={formData.styleDescription}
                       onChange={handleInputChange}
                       rows={3}
@@ -376,6 +382,7 @@ const UndergroundArtistSection: React.FC = () => {
                       type="text"
                       id="groupName"
                       name="groupName"
+                      maxLength={255}
                       value={formData.groupName}
                       onChange={handleInputChange}
                       className="w-full px-4 py-3 bg-white/5 border border-white/15 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30"
@@ -396,6 +403,7 @@ const UndergroundArtistSection: React.FC = () => {
                     <textarea
                       id="socialMediaHandles"
                       name="socialMediaHandles"
+                      maxLength={5000}
                       value={formData.socialMediaHandles}
                       onChange={handleInputChange}
                       rows={3}
@@ -412,6 +420,7 @@ const UndergroundArtistSection: React.FC = () => {
                       type="url"
                       id="performanceLink"
                       name="performanceLink"
+                      maxLength={500}
                       value={formData.performanceLink}
                       onChange={handleInputChange}
                       required
@@ -426,6 +435,7 @@ const UndergroundArtistSection: React.FC = () => {
                     <textarea
                       id="previousPerformances"
                       name="previousPerformances"
+                      maxLength={5000}
                       value={formData.previousPerformances}
                       onChange={handleInputChange}
                       rows={3}
@@ -442,6 +452,7 @@ const UndergroundArtistSection: React.FC = () => {
                       type="url"
                       id="performanceImageUrl"
                       name="performanceImageUrl"
+                      maxLength={500}
                       value={formData.performanceImageUrl}
                       onChange={handleInputChange}
                       className="w-full px-4 py-3 bg-white/5 border border-white/15 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30"
@@ -493,6 +504,7 @@ const UndergroundArtistSection: React.FC = () => {
                     <textarea
                       id="motivation"
                       name="motivation"
+                      maxLength={5000}
                       value={formData.motivation}
                       onChange={handleInputChange}
                       rows={4}
@@ -508,6 +520,7 @@ const UndergroundArtistSection: React.FC = () => {
                     <textarea
                       id="uniqueSellingPoint"
                       name="uniqueSellingPoint"
+                      maxLength={5000}
                       value={formData.uniqueSellingPoint}
                       onChange={handleInputChange}
                       rows={3}
@@ -523,6 +536,7 @@ const UndergroundArtistSection: React.FC = () => {
                     <textarea
                       id="goals"
                       name="goals"
+                      maxLength={5000}
                       value={formData.goals}
                       onChange={handleInputChange}
                       rows={3}
