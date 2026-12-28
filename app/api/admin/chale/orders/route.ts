@@ -3,7 +3,7 @@ import { ChaleError, getChaleOrders } from '@/lib/chale';
 import { sessionFromRequest } from '@/lib/session';
 
 // Online ticket orders from Chale, for admins and staff with tickets access (also enforced in proxy.ts).
-// ?fresh=1 skips the one-minute cache (the Refresh button); limited by Chale's 30 requests/minute.
+// Results are reused for five minutes, or 30 seconds with ?fresh=1 (the Refresh button); see lib/chale.ts.
 export async function GET(request: NextRequest) {
   const session = await sessionFromRequest(request);
   if (!session || session.mustChangePassword) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

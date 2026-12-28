@@ -22,6 +22,7 @@ type Order = {
   status: string | null;
   paymentStatus: string | null;
   datePaid: string | null;
+  ticketLink: string | null;
   paid: boolean;
 };
 
@@ -154,6 +155,23 @@ const columns: { label: string; cell: (order: Order) => React.ReactNode; classNa
   { label: 'Status', cell: (o) => (o.status ? <Pill value={o.status} /> : '—') },
   { label: 'Payment', cell: (o) => (o.paymentStatus ? <Pill value={o.paymentStatus.toLowerCase()} /> : '—') },
   { label: 'Date paid', cell: (o) => formatDate(o.datePaid) },
+  {
+    label: 'Ticket link',
+    cell: (o) =>
+      o.ticketLink ? (
+        <a
+          href={o.ticketLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Download ticket for ${o.customerName ?? o.orderId}`}
+          className="inline-flex items-center gap-1 font-semibold text-green-400 hover:text-green-300"
+        >
+          Download ticket <ExternalLink className="h-3 w-3" />
+        </a>
+      ) : (
+        '—'
+      ),
+  },
 ];
 
 function Orders({ data }: { data: Data }) {

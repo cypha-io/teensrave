@@ -8,18 +8,23 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
  *   Header X-API-Key: CHALE_API_KEY  (Worker secret; never sent to the browser)
  *
  * The response is a Laravel paginator: { success, data: { data: [...orders], last_page, total, ... }, meta }.
- * Chale allows 30 requests a minute, so the combined result is cached at the edge for CACHE_SECONDS.
+ * Chale allows 30 requests a minute and a full load takes one request per PER_PAGE orders, so the combined
+ * result is reused for FRESH_SECONDS (MIN_REFRESH_SECONDS when someone presses Refresh). It stays in the edge
+ * cache for STALE_SECONDS so the last good result can be shown if Chale fails or rate-limits us.
  *
  * Each order is a flat object:
  *   { orderID, customerName, customerEmail, customerPhone, ticketType, quantity, unitPrice, AmountPaid,
- *     status, paymentStatus, date_paid, discount }
+ *     status, paymentStatus, date_paid, discount, link }   (link = the customer's ticket on Chale)
  * normalizeOrder() keeps those fields one-to-one (numbers parsed, Chale's "0" placeholder email dropped).
  */
 
 const BASE_URL = 'https://app.chaleapp.org/api/v1';
-const PER_PAGE = 100;
+const PER_PAGE = 200; // the most Chale returns per page
 const MAX_PAGES = 50;
-const CACHE_SECONDS = 60;
+const PARALLEL_PAGES = 4;
+const FRESH_SECONDS = 5 * 60;
+const MIN_REFRESH_SECONDS = 30;
+const STALE_SECONDS = 24 * 60 * 60;
 
 type Raw = Record<string, unknown>;
 
@@ -36,6 +41,7 @@ export type ChaleOrder = {
   status: string | null;
   paymentStatus: string | null;
   datePaid: string | null;
+  ticketLink: string | null;
   paid: boolean;
 };
 
@@ -72,6 +78,12 @@ const number = (value: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** Only https links are passed on, since the admin page renders them as anchors. */
+const webLink = (value: unknown) => {
+  const link = text(value);
+  return link && /^https:\/\//i.test(link) ? link : null;
+};
+
 const PAID = /^(paid|complete|completed|success|successful|succeeded)$/i;
 const PENDING = /^(pending|processing|initiated|awaiting.*|unpaid|created|new)$/i;
 
@@ -97,6 +109,7 @@ export function normalizeOrder(order: Raw): ChaleOrder {
     status: text(order.status),
     paymentStatus,
     datePaid: text(order.date_paid),
+    ticketLink: webLink(order.link),
     paid: paymentStatus ? PAID.test(paymentStatus) : false,
   };
 }
@@ -140,26 +153,41 @@ async function fetchFromChale(key: string, eventId: string): Promise<ChaleResult
   const first = await fetchPage(key, eventId, 1);
   const raw = [...first.orders];
   const pages = Math.min(first.lastPage, MAX_PAGES);
-  for (let page = 2; page <= pages; page++) raw.push(...(await fetchPage(key, eventId, page)).orders);
-  const orders = raw.map(normalizeOrder).sort((a, b) => String(b.datePaid ?? '').localeCompare(String(a.datePaid ?? '')));
+  for (let page = 2; page <= pages; page += PARALLEL_PAGES) {
+    const batch = Array.from({ length: Math.min(PARALLEL_PAGES, pages - page + 1) }, (_, i) => fetchPage(key, eventId, page + i));
+    for (const result of await Promise.all(batch)) raw.push(...result.orders);
+  }
+  // A sale made while loading shifts the pages, which can repeat an order; count each one once.
+  const unique = new Map(raw.map(normalizeOrder).map((order) => [order.orderId, order]));
+  const orders = [...unique.values()].sort((a, b) => String(b.datePaid ?? '').localeCompare(String(a.datePaid ?? '')));
   return { orders, summary: summarize(orders), total: first.total, fetchedAt: new Date().toISOString(), eventId };
 }
 
-/** All orders for the event, cached at the edge for a minute (pass fresh=true to bypass). */
+/** All orders for the event, from the edge cache when recent enough (fresh=true asks for newer data). */
 export async function getChaleOrders({ fresh = false } = {}): Promise<ChaleResult> {
   const { key, eventId } = settings();
   if (!key) throw new ChaleError('The Chale API key is not configured.', 503);
 
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }).default : undefined;
-  const cacheKey = new Request(`https://cache.teensrave.internal/chale/orders/${encodeURIComponent(eventId)}`);
-  if (cache && !fresh) {
-    const hit = await cache.match(cacheKey);
-    if (hit) return (await hit.json()) as ChaleResult;
+  // Change the version when ChaleResult changes shape, so an old cached result is never served.
+  const cacheKey = new Request(`https://cache.teensrave.internal/chale/orders/v2/${encodeURIComponent(eventId)}`);
+  const hit = await cache?.match(cacheKey);
+  const cached = hit ? ((await hit.json()) as ChaleResult) : null;
+  if (cached) {
+    const age = (Date.now() - Date.parse(cached.fetchedAt)) / 1000;
+    if (age < (fresh ? MIN_REFRESH_SECONDS : FRESH_SECONDS)) return cached;
   }
 
-  const result = await fetchFromChale(key, eventId);
+  let result: ChaleResult;
+  try {
+    result = await fetchFromChale(key, eventId);
+  } catch (error) {
+    if (!cached) throw error;
+    console.error('Chale orders failed, showing the last good result:', error);
+    return cached;
+  }
   if (cache) {
-    const stored = new Response(JSON.stringify(result), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${CACHE_SECONDS}` } });
+    const stored = new Response(JSON.stringify(result), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${STALE_SECONDS}` } });
     await cache.put(cacheKey, stored).catch(() => {});
   }
   return result;
