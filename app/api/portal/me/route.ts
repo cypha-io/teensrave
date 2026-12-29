@@ -60,12 +60,12 @@ export async function GET(request: NextRequest) {
       const [team, allTasks, sales] = await Promise.all([
         db.select({ status: members.status }).from(members),
         db.select({ status: tasks.status }).from(tasks),
-        db.select({ status: ticketSales.status, quantity: ticketSales.quantity }).from(ticketSales),
+        db.select({ status: ticketSales.status, quantity: ticketSales.quantity, channel: ticketSales.channel }).from(ticketSales),
       ]);
       summary = [
         { label: 'Active team', value: String(team.filter((m: any) => m.status === 'active').length) },
         { label: 'Open tasks', value: String(allTasks.filter((t: any) => t.status !== 'done').length) },
-        { label: 'Tickets sold', value: String(sales.filter((s: any) => s.status === 'paid').reduce((sum: number, s: any) => sum + s.quantity, 0)) },
+        { label: 'Tickets sold', value: String(sales.filter((s: any) => s.status === 'paid' && s.channel !== 'Complimentary').reduce((sum: number, s: any) => sum + s.quantity, 0)) },
       ];
     }
 

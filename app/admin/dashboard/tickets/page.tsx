@@ -5,6 +5,7 @@ import { ExternalLink, RefreshCw } from 'lucide-react';
 import ResourceManager, { money, PageTitle, Pill, Tile } from '@/components/admin/ResourceManager';
 
 // Online tickets are sold by Chale; this page reads their orders API through /api/admin/chale/orders.
+// Complimentary guests live in our own ticket_sales table and are listed with the orders, but never counted as sales.
 const tabs = ['Overview', 'Orders', 'Ticket Types'] as const;
 const REFRESH_MS = 60_000;
 
@@ -71,6 +72,58 @@ function useChaleOrders() {
   }, [load]);
 
   return { data, error, loading, refresh: () => load(true) };
+}
+
+type TicketType = { id: number; name: string; tier: string };
+type Sale = { id: number; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; quantity: number; channel: string; status: string };
+
+function useGuests() {
+  const [guests, setGuests] = useState<Order[]>([]);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [sales, types] = await Promise.all(
+        ['ticket-sales', 'ticket-types'].map(async (resource) => {
+          const response = await fetch(`/api/admin/resources/${resource}`, { cache: 'no-store' });
+          if (!response.ok) throw new Error();
+          return (await response.json()).rows;
+        })
+      );
+      const tiers = new Map((types as TicketType[]).map((type) => [type.id, `${type.name} (${type.tier})`]));
+      setGuests(
+        (sales as Sale[])
+          .filter((sale) => sale.channel === 'Complimentary' && sale.status === 'paid')
+          .map((sale) => ({
+            orderId: `GUEST-${sale.id}`,
+            customerName: sale.buyerName,
+            customerEmail: sale.buyerEmail,
+            customerPhone: sale.buyerPhone,
+            ticketType: tiers.get(sale.ticketTypeId) ?? null,
+            quantity: sale.quantity,
+            unitPrice: 0,
+            discount: 0,
+            amountPaid: 0,
+            status: null,
+            paymentStatus: 'Complimentary',
+            datePaid: null,
+            ticketLink: null,
+            paid: false,
+          }))
+      );
+      setError('');
+    } catch {
+      setError('Complimentary guests could not be loaded.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => load());
+    const timer = setInterval(() => document.visibilityState === 'visible' && load(), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  return { guests, error, refresh: load };
 }
 
 function SourceBar({ data, loading, refresh }: { data: Data | null; loading: boolean; refresh: () => void }) {
@@ -174,23 +227,25 @@ const columns: { label: string; cell: (order: Order) => React.ReactNode; classNa
   },
 ];
 
-function Orders({ data }: { data: Data }) {
+function Orders({ data, guests }: { data: Data | null; guests: Order[] }) {
+  const orders = useMemo(() => [...guests, ...(data?.orders ?? [])], [data, guests]);
+  const total = guests.length + (data?.total ?? 0);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [ticketType, setTicketType] = useState('all');
 
   const unique = (values: (string | null)[]) => [...new Set(values.filter(Boolean))] as string[];
-  const statuses = useMemo(() => unique(data.orders.map((order) => order.paymentStatus)), [data.orders]);
-  const ticketTypes = useMemo(() => unique(data.orders.map((order) => order.ticketType)), [data.orders]);
+  const statuses = useMemo(() => unique(orders.map((order) => order.paymentStatus)), [orders]);
+  const ticketTypes = useMemo(() => unique(orders.map((order) => order.ticketType)), [orders]);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return data.orders.filter(
+    return orders.filter(
       (order) =>
         (status === 'all' || order.paymentStatus === status) &&
         (ticketType === 'all' || order.ticketType === ticketType) &&
         (!term || [order.orderId, order.customerName, order.customerEmail, order.customerPhone].some((value) => value?.toLowerCase().includes(term)))
     );
-  }, [data.orders, query, status, ticketType]);
+  }, [orders, query, status, ticketType]);
 
   const selectClass = 'rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white focus:border-green-500 focus:outline-none';
 
@@ -239,12 +294,12 @@ function Orders({ data }: { data: Data }) {
           </tbody>
         </table>
         {visible.length === 0 && (
-          <p className="px-5 py-12 text-center text-sm text-neutral-400">{data.orders.length === 0 ? 'No orders on Chale yet.' : 'No orders match your search.'}</p>
+          <p className="px-5 py-12 text-center text-sm text-neutral-400">{orders.length === 0 ? 'No orders yet.' : 'No orders match your search.'}</p>
         )}
       </div>
       <p className="mt-3 text-xs text-neutral-400">
-        {visible.length.toLocaleString()} of {data.total.toLocaleString()} orders
-        {data.total > data.orders.length && ` (latest ${data.orders.length.toLocaleString()} loaded)`}
+        {visible.length.toLocaleString()} of {total.toLocaleString()} orders
+        {total > orders.length && ` (latest ${orders.length.toLocaleString()} loaded)`}
       </p>
     </>
   );
@@ -253,6 +308,7 @@ function Orders({ data }: { data: Data }) {
 export default function TicketsPage() {
   const [tab, setTab] = useState<(typeof tabs)[number]>('Overview');
   const { data, error, loading, refresh } = useChaleOrders();
+  const { guests, error: guestError, refresh: refreshGuests } = useGuests();
 
   return (
     <div>
@@ -280,11 +336,12 @@ export default function TicketsPage() {
         </>
       ) : (
         <>
-          <SourceBar data={data} loading={loading} refresh={refresh} />
+          <SourceBar data={data} loading={loading} refresh={() => { void refresh(); void refreshGuests(); }} />
           {error && <p role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{error}</p>}
+          {guestError && tab === 'Orders' && <p role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">{guestError}</p>}
           {!data && !error && <p className="text-neutral-400">Loading orders from Chale…</p>}
           {data && tab === 'Overview' && <Overview data={data} />}
-          {data && tab === 'Orders' && <Orders data={data} />}
+          {(data || guests.length > 0) && tab === 'Orders' && <Orders data={data} guests={guests} />}
         </>
       )}
     </div>
