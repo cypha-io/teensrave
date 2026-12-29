@@ -75,7 +75,7 @@ function useChaleOrders() {
 }
 
 type TicketType = { id: number; name: string; tier: string };
-type Sale = { id: number; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; quantity: number; channel: string; status: string };
+type Sale = { id: number; receiptCode: string | null; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; quantity: number; channel: string; status: string };
 
 function useGuests() {
   const [guests, setGuests] = useState<Order[]>([]);
@@ -95,7 +95,7 @@ function useGuests() {
         (sales as Sale[])
           .filter((sale) => sale.channel === 'Complimentary' && sale.status === 'paid')
           .map((sale) => ({
-            orderId: `GUEST-${sale.id}`,
+            orderId: sale.receiptCode ?? `ORD-GUEST-${String(sale.id).padStart(8, '0')}`,
             customerName: sale.buyerName,
             customerEmail: sale.buyerEmail,
             customerPhone: sale.buyerPhone,
