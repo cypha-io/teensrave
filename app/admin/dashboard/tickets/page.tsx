@@ -2,29 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
-import ResourceManager, { money, PageTitle, Pill, Tile } from '@/components/admin/ResourceManager';
+import ResourceManager, { money, PageTitle, Tile } from '@/components/admin/ResourceManager';
 
 // Online tickets are sold by Chale; this page reads their orders API through /api/admin/chale/orders.
 // Complimentary guests live in our own ticket_sales table and are listed with the orders, but never counted as sales.
 const tabs = ['Overview', 'Orders', 'Ticket Types'] as const;
 const REFRESH_MS = 60_000;
 
-// One Chale order, field for field (see lib/chale.ts).
+// The parts of a Chale order this page shows; paymentStatus only feeds the filter (full shape in lib/chale.ts).
 type Order = {
   orderId: string;
   customerName: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
   ticketType: string | null;
-  quantity: number;
-  unitPrice: number;
-  discount: number;
-  amountPaid: number;
-  status: string | null;
   paymentStatus: string | null;
-  datePaid: string | null;
-  ticketLink: string | null;
-  paid: boolean;
 };
 
 type Summary = {
@@ -75,7 +67,7 @@ function useChaleOrders() {
 }
 
 type TicketType = { id: number; tier: string };
-type Sale = { id: number; receiptCode: string | null; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; quantity: number; channel: string; status: string };
+type Sale = { id: number; receiptCode: string | null; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; channel: string; status: string };
 
 function useGuests() {
   const [guests, setGuests] = useState<Order[]>([]);
@@ -100,15 +92,7 @@ function useGuests() {
             customerEmail: sale.buyerEmail,
             customerPhone: sale.buyerPhone,
             ticketType: tiers.get(sale.ticketTypeId) ?? null,
-            quantity: sale.quantity,
-            unitPrice: 0,
-            discount: 0,
-            amountPaid: 0,
-            status: 'Confirmed',
             paymentStatus: 'Complimentary',
-            datePaid: null,
-            ticketLink: null,
-            paid: false,
           }))
       );
       setError('');
@@ -201,30 +185,6 @@ const columns: { label: string; cell: (order: Order) => React.ReactNode; classNa
   { label: 'Email', cell: (o) => o.customerEmail ?? '—' },
   { label: 'Phone', cell: (o) => o.customerPhone ?? '—' },
   { label: 'Ticket type', cell: (o) => o.ticketType ?? '—' },
-  { label: 'Qty', cell: (o) => o.quantity },
-  { label: 'Unit price', cell: (o) => money(o.unitPrice) },
-  { label: 'Discount', cell: (o) => money(o.discount) },
-  { label: 'Amount paid', cell: (o) => money(o.amountPaid), className: 'font-semibold text-white' },
-  { label: 'Status', cell: (o) => (o.status ? <Pill value={o.status} /> : '—') },
-  { label: 'Payment', cell: (o) => (o.paymentStatus ? <Pill value={o.paymentStatus.toLowerCase()} /> : '—') },
-  { label: 'Date paid', cell: (o) => formatDate(o.datePaid) },
-  {
-    label: 'Ticket link',
-    cell: (o) =>
-      o.ticketLink ? (
-        <a
-          href={o.ticketLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Download ticket for ${o.customerName ?? o.orderId}`}
-          className="inline-flex items-center gap-1 font-semibold text-green-400 hover:text-green-300"
-        >
-          Download ticket <ExternalLink className="h-3 w-3" />
-        </a>
-      ) : (
-        '—'
-      ),
-  },
 ];
 
 function Orders({ data, guests }: { data: Data | null; guests: Order[] }) {
