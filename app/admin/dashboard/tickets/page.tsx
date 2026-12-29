@@ -74,7 +74,7 @@ function useChaleOrders() {
   return { data, error, loading, refresh: () => load(true) };
 }
 
-type TicketType = { id: number; name: string; tier: string };
+type TicketType = { id: number; tier: string };
 type Sale = { id: number; receiptCode: string | null; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; quantity: number; channel: string; status: string };
 
 function useGuests() {
@@ -90,7 +90,7 @@ function useGuests() {
           return (await response.json()).rows;
         })
       );
-      const tiers = new Map((types as TicketType[]).map((type) => [type.id, `${type.name} (${type.tier})`]));
+      const tiers = new Map((types as TicketType[]).map((type) => [type.id, type.tier]));
       setGuests(
         (sales as Sale[])
           .filter((sale) => sale.channel === 'Complimentary' && sale.status === 'paid')
