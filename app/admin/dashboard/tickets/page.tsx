@@ -104,7 +104,7 @@ function useGuests() {
             unitPrice: 0,
             discount: 0,
             amountPaid: 0,
-            status: null,
+            status: 'Confirmed',
             paymentStatus: 'Complimentary',
             datePaid: null,
             ticketLink: null,
