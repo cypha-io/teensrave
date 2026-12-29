@@ -9,7 +9,7 @@ import ResourceManager, { money, PageTitle, Tile } from '@/components/admin/Reso
 const tabs = ['Overview', 'Orders', 'Ticket Types'] as const;
 const REFRESH_MS = 60_000;
 
-// The parts of a Chale order this page shows; paymentStatus only feeds the filter (full shape in lib/chale.ts).
+// The parts of a Chale order this page shows; paymentStatus only feeds the filter and datePaid the sorting (full shape in lib/chale.ts).
 type Order = {
   orderId: string;
   customerName: string | null;
@@ -17,6 +17,9 @@ type Order = {
   customerPhone: string | null;
   ticketType: string | null;
   paymentStatus: string | null;
+  datePaid: string | null;
+  /** When a guest was added; places them among the orders. */
+  addedAt?: string;
 };
 
 type Summary = {
@@ -34,6 +37,12 @@ const formatDate = (value: string | null) => {
   if (!value) return '—';
   const date = new Date(value.includes('T') ? value : value.replace(' ', 'T'));
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+};
+
+// Milliseconds for sorting; Chale's times have no zone and Ghana is on UTC. Orders without a date go last.
+const sortTime = (order: Order) => {
+  const value = (order.datePaid ?? order.addedAt ?? '').replace(' ', 'T');
+  return Date.parse(/T.*(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`) || 0;
 };
 
 function useChaleOrders() {
@@ -67,7 +76,7 @@ function useChaleOrders() {
 }
 
 type TicketType = { id: number; tier: string };
-type Sale = { id: number; receiptCode: string | null; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; channel: string; status: string };
+type Sale = { id: number; receiptCode: string | null; ticketTypeId: number; buyerName: string; buyerEmail: string | null; buyerPhone: string | null; channel: string; status: string; createdAt: string };
 
 function useGuests() {
   const [guests, setGuests] = useState<Order[]>([]);
@@ -93,6 +102,8 @@ function useGuests() {
             customerPhone: sale.buyerPhone,
             ticketType: tiers.get(sale.ticketTypeId) ?? null,
             paymentStatus: 'Complimentary',
+            datePaid: null,
+            addedAt: sale.createdAt,
           }))
       );
       setError('');
@@ -188,7 +199,7 @@ const columns: { label: string; cell: (order: Order) => React.ReactNode; classNa
 ];
 
 function Orders({ data, guests }: { data: Data | null; guests: Order[] }) {
-  const orders = useMemo(() => [...guests, ...(data?.orders ?? [])], [data, guests]);
+  const orders = useMemo(() => [...(data?.orders ?? []), ...guests].sort((a, b) => sortTime(b) - sortTime(a)), [data, guests]);
   const total = guests.length + (data?.total ?? 0);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
